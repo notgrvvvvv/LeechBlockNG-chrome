@@ -27,10 +27,9 @@ function processBlockInfo(info) {
 	gBlockedSet = info.blockedSet;
 	gHashCode = info.password ? hashCode32(info.password) : 0;
 
-	// Set theme
-	let themeLink = document.getElementById("themeLink");
-	if (themeLink) {
-		themeLink.href = "/themes/" + (info.theme ? `${info.theme}.css` : "default.css");
+	// Set theme (extension pages only; external custom pages have no theme.js)
+	if (location.protocol === "chrome-extension:") {
+		applyTheme(info.theme);
 	}
 
 	// Set custom style

@@ -94,6 +94,8 @@
 
 	"supportContributionLink": { "message": "making a contribution" },
 
-	"supportReviewLink": { "message": "writing a review" }
+	"supportReviewLink": { "message": "writing a review" },
+
+	"importThemeNormalized": { "message": "The imported theme is no longer available: Automatic will be used when you save the options." }
 
 }
