@@ -214,6 +214,7 @@ html.lb-ui body {
 }
 
 .lb-ui .lb-button,
+.lb-ui .lb-tab,
 .lb-ui .lb-field,
 .lb-ui .lb-section > summary {
 	border: 1px solid var(--border);
@@ -222,12 +223,17 @@ html.lb-ui body {
 	font: inherit;
 }
 
-.lb-ui .lb-button {
+.lb-ui .lb-button,
+.lb-ui .lb-tab {
 	/* 8px block padding is an implementation detail, not a token. */
 	padding-block: 8px;
 	padding-inline: var(--space);
 	background-color: var(--surface);
 	transition: box-shadow var(--dur-hover) var(--ease), transform var(--dur-hover) var(--ease);
+}
+
+.lb-ui .lb-link {
+	color: var(--accent-text);
 }
 
 .lb-ui .lb-button--primary {

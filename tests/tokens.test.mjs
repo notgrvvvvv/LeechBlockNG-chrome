@@ -402,6 +402,7 @@ test("section clips content during expansion and immediately on close", () => {
 	const rules = rulesIn(stylesheet());
 	const closed = declarations(onlyRule(rules, ".lb-ui .lb-section::details-content"));
 	const open = declarations(onlyRule(rules, ".lb-ui .lb-section[open]::details-content"));
+	assert.equal(closed["interpolate-size"], "allow-keywords", "Section height must interpolate to and from auto");
 	assert.equal(closed.overflow, "clip");
 	assert.doesNotMatch(closed.transition ?? "", /(?:^|,)\s*(?:overflow(?:-[xy])?|all)(?=\s|,|$)/,
 		"Closing must clip immediately without an overflow transition");
@@ -528,4 +529,17 @@ test("rounded controls and status labels have internal padding", async t => {
 				expected, `${selector} ${property}`);
 		});
 	}
+});
+
+test("tab base matches button geometry and links opt into the accent text token", () => {
+	const rules = rulesIn(stylesheet());
+	for (const property of ["border", "border-radius", "padding-block", "padding-inline", "background-color"]) {
+		const values = Object.fromEntries([".lb-button", ".lb-tab"].map(className => [
+			className, rules.filter(rule => rule.selectors.includes(`.lb-ui ${className}`))
+				.map(rule => declarations(rule)[property]).find(value => value !== undefined),
+		]));
+		assert.ok(values[".lb-button"], property);
+		assert.equal(values[".lb-tab"], values[".lb-button"], property);
+	}
+	assert.deepEqual(declarations(onlyRule(rules, ".lb-ui .lb-link")), { color: "var(--accent-text)" });
 });
