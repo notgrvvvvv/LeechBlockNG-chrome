@@ -12,7 +12,8 @@
 
 ## Automated Checks
 
-Run all inventory and pure-function checks with:
+Run the inventory, locale, theme-wiring and `lb-ui.css` token checks
+(static contrast, rules and pure functions; no browser) with:
 
 ```sh
 node --test tests/*.test.mjs
@@ -44,8 +45,13 @@ node tests/e2e/tokens-visual.mjs --self-test
 ```
 
 The verifier checks computed styles against the approved T-010 literals in
-both forced themes and in Automatic with both system color schemes. It also
-checks the visible components and required contrast pairs at both scales.
+both forced themes and in Automatic with both system color schemes. Pixel
+contrast of the visible components and required token pairs is measured only
+in the forced Light and Dark themes, at 1x and 2x; Automatic is checked through
+computed styles at 1x only. At 1x it also checks the section open and close
+timing (`--dur-section`) and that `prefers-reduced-motion: reduce` removes
+transitions and animations. `--dur-enter` and `--enter-stagger` are checked
+only as resolved token values, because no page renders an entrance animation yet.
 The second command checks that the same assertions catch injected defects,
 including a snapping section height, a painted section background, an information
 graphic on the dark card highlight, and a real CSP violation.
@@ -54,7 +60,25 @@ contrast measurements, including each token pair and its reference value.
 To explore the component page in an unpacked extension, open
 `chrome-extension://<id>/tests/components.html?theme=light` and use `dark` or
 `auto` to change the theme. Add `&layers=glow-over-grain` for the manual
-background-layer comparison.
+background-layer comparison (the sheet keeps grain over glow, chosen by the
+user on 2026-12-12).
+
+Limits of these checks:
+
+- They cover only the synthetic page `tests/components.html`. No product page
+  loads `lb-ui.css` yet, so real surfaces and page density are not checked here.
+- They run in headless Playwright Chromium with an sRGB color profile and no
+  font hinting, on one operating system. Forced colors (high contrast mode),
+  other system fonts, physical monitors, screen readers, full keyboard use and
+  grain performance on slow machines are not verified.
+- `lb-ui.css` uses `@starting-style` and `allow-discrete` (Chrome 117),
+  `light-dark()` (Chrome 123), `interpolate-size` (Chrome 129) and
+  `::details-content` (Chrome 131). `manifest.json` does not set
+  `minimum_chrome_version`; choosing the minimum version is deferred to T-074.
+  On older Chrome versions the unsupported declarations are ignored: sections
+  open without the transition, and hover borders that use `light-dark()` keep
+  the base rule's color, which was not measured against the 3:1 threshold.
+  `tokens-visual.mjs` needs a Chromium that supports all of them.
 
 ### Theme compatibility checks
 
