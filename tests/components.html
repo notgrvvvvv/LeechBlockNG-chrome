@@ -1,0 +1,75 @@
+<!doctype html>
+<html class="lb-ui" lang="it" spellcheck="false">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Componenti LeechBlock</title>
+	<link rel="stylesheet" href="/lb-ui.css">
+	<link rel="stylesheet" href="components.css">
+	<script src="/theme.js" defer></script>
+	<script src="components.js" defer></script>
+</head>
+<body>
+	<main class="fixture">
+		<div id="spotlight"></div>
+		<h1 data-text>Componenti LeechBlock</h1>
+		<h2 data-text>Fondo della pagina</h2>
+		<div class="fixture-grid" data-context="page"></div>
+		<article class="lb-card" data-spec="card">
+			<h2 data-text>Superficie della scheda</h2>
+			<div class="fixture-grid" data-context="surface-raised"></div>
+			<!-- The flat surface has a documented dark danger-text reference for Q57. -->
+			<div class="fixture-flat fixture-grid" data-context="surface">
+				<button class="lb-button lb-button--danger" data-spec="danger" type="button"><span data-text>Elimina regola</span></button>
+				<span class="fixture-mark" data-spec="graphic" aria-label="Informazione" role="img"></span>
+			</div>
+			<div role="tablist" aria-label="Schede" class="fixture-row">
+				<button class="lb-tab" data-spec="tab" type="button" role="tab" aria-selected="false"><span data-text>Archivio</span></button>
+				<button class="lb-tab" data-spec="selected-tab" type="button" role="tab" aria-selected="true"><span data-text>Riepilogo</span></button>
+			</div>
+			<nav aria-label="Navigazione di prova" class="fixture-row">
+				<button class="lb-button is-active" data-spec="navigation" type="button" aria-current="page"><span data-text>Impostazioni</span></button>
+				<button class="lb-tab is-active" data-spec="active-tab" type="button" aria-current="true"><span data-text>Regole attive</span></button>
+			</nav>
+			<div class="fixture-row">
+				<button class="lb-button" data-spec="choice" type="button" aria-pressed="true"><span data-text>Automatico</span></button>
+				<button class="lb-button" data-spec="day" type="button" aria-pressed="true"><span data-text>Lunedì</span></button>
+				<span class="fixture-mark" data-spec="graphic" aria-label="Informazione" role="img"></span>
+			</div>
+			<div class="fixture-grid" id="alerts"></div>
+			<div class="fixture-row" id="labels"></div>
+		</article>
+	</main>
+	<template id="controls">
+		<button class="lb-button" data-spec="secondary" type="button"><span data-text>Riepilogo</span></button>
+		<button class="lb-button" data-spec="advanced" type="button"><span data-text>Avanzate</span></button>
+		<button class="lb-button" data-spec="help" type="button"><span data-text>Aiuto</span></button>
+		<button class="lb-button lb-button--primary" data-spec="primary" type="button"><span data-text>Salva modifiche</span></button>
+		<button class="lb-button lb-button--danger" data-spec="danger" type="button"><span data-text>Elimina regola</span></button>
+		<button class="lb-button" data-spec="disabled-secondary" type="button" disabled><span data-text>Non disponibile</span></button>
+		<button class="lb-button lb-button--primary" data-spec="disabled-primary" type="button" disabled><span data-text>Salvataggio in pausa</span></button>
+		<button class="lb-button lb-button--danger" data-spec="disabled-danger" type="button" disabled><span data-text>Eliminazione in pausa</span></button>
+		<input class="lb-field" data-spec="field" data-text aria-label="Nome della regola" value="Personalizza regola">
+		<input class="lb-field" data-spec="placeholder" data-text aria-label="Inserisci un nome" placeholder="Inserisci un nome">
+		<input class="lb-field" data-spec="error" data-text aria-label="Nome non valido" value="Valore non valido" aria-invalid="true">
+		<input class="lb-field is-error" data-spec="error-class" data-text aria-label="Campo in errore" value="Correggi il valore">
+		<input class="lb-field" data-spec="disabled-field" data-text aria-label="Nome non disponibile" value="Campo disabilitato" disabled>
+		<select class="lb-field" data-spec="disabled-select" data-text aria-label="Scelta non disponibile" disabled>
+			<option>Modalità automatica</option>
+		</select>
+		<textarea class="lb-field" data-spec="disabled-textarea" data-text aria-label="Note non disponibili" rows="1" cols="18" disabled>Note disabilitate</textarea>
+		<details class="lb-section" data-spec="section">
+			<summary><span data-text>Mostra impostazioni</span></summary>
+			<div class="fixture-section-content" data-text>Impostazioni della sezione</div>
+		</details>
+		<a class="lb-link" data-spec="link" href="#spotlight"><span data-text>Leggi la guida</span></a>
+		<button class="lb-button" data-spec="open-dialog" type="button"><span data-text>Apri finestra</span></button>
+		<dialog class="lb-dialog" data-spec="dialog" aria-label="Finestra di prova">
+			<p data-text>Conferma le modifiche alla regola.</p>
+			<form method="dialog">
+				<button class="lb-button" data-spec="dialog-close" type="submit"><span data-text>Chiudi finestra</span></button>
+			</form>
+		</dialog>
+	</template>
+</body>
+</html>

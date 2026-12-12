@@ -64,7 +64,7 @@ function refreshPage() {
 		// Initialize form
 		initForm(options["numSets"]);
 
-		setTheme(options["theme"]);
+		applyTheme(options["theme"]);
 
 		gClockOffset = options["clockOffset"];
 

@@ -20,11 +20,7 @@ function initializePage() {
 	}
 
 	function onGot(options) {
-		let theme = options["theme"];
-		let link = document.getElementById("themeLink");
-		if (link) {
-			link.href = "/themes/" + (theme ? `${theme}.css` : "default.css");
-		}
+		applyTheme(options["theme"]);
 	}
 }
 

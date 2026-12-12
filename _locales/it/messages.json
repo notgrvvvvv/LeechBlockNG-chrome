@@ -94,6 +94,8 @@
 
 	"supportContributionLink": { "message": "con una donazione" },
 
-	"supportReviewLink": { "message": "scrivendo una recensione" }
+	"supportReviewLink": { "message": "scrivendo una recensione" },
+
+	"importThemeNormalized": { "message": "Il tema importato non è più disponibile: verrà usato Automatico quando salvi le opzioni." }
 
 }

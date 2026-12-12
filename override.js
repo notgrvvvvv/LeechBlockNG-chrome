@@ -59,7 +59,7 @@ function initializePage() {
 		// Initialize form
 		initForm();
 
-		setTheme(options["theme"]);
+		applyTheme(options["theme"]);
 
 		// Get clock time format
 		gClockTimeOpts = {};
