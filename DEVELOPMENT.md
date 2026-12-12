@@ -56,6 +56,67 @@ To explore the component page in an unpacked extension, open
 `auto` to change the theme. Add `&layers=glow-over-grain` for the manual
 background-layer comparison.
 
+### Theme compatibility checks
+
+Use the Playwright Chromium installation above, `playwright-cli` on PATH,
+and OpenSSL 1.1.1 or later. On Windows the check can also use OpenSSL bundled
+with Git for Windows.
+
+```sh
+node tests/e2e/theme-compat.mjs
+node tests/e2e/theme-compat.mjs --self-test
+```
+
+The check launches the working tree and a Git archive of
+`a50b5ed80a8f5155f92e17ea705c383c6643fd0c` in separate temporary Chromium profiles.
+It compares the dimensions and decoded RGBA pixels of 40 full-page screenshot
+pairs, each showing a page in its initial state after loading. The matrix covers
+Options, Popup, Blocked, Delayed, Password, Lockdown, Override, Statistics,
+Add Sites and Diagnostics in Light, Dark and Automatic with both system color
+schemes. Forced themes use the opposite system scheme. Both builds use the same
+English locale, UTC time zone, jQuery UI files, 1240 × 1000 viewport and
+1× scale, with the page clock paused at a fixed time. The check waits for the
+page and theme stylesheet, uses fixed fixture settings and time data, and
+captures the delayed page at 42 seconds. Options fades its form in with
+jQuery UI, so the check advances the Options clock by one second in both builds
+before the capture. Before each capture, the element the check waits for (such
+as `#form` or `#statsTable`) and its ancestors must have a computed opacity of 1,
+and pages that load jQuery must have no jQuery animation running. The check also
+verifies that `common.js`, `content.js`, `content.css`, `fonts.css` and every
+file the archive holds under `fonts/` and `themes/` are byte-identical in the
+working tree.
+
+The working-tree checks exercise saved theme values from local and sync storage,
+the real text file and `chrome.storage.sync` import controls, the notice inside `#alertImportSuccess`
+while saved options still hold their old values, and the explicit save and
+reload. They also check the stylesheet link and `data-theme` through the page
+entry points and when selecting Automatic after Dark. The OpenSSL certificate
+serves an HTTPS fixture bound to loopback. Two host tabs render the real timer
+and warning on light and dark backgrounds, with a 4.5:1 minimum measured text
+contrast. Two separate rules check the computed display and visibility of the
+block-page logo. The extension also performs a real redirect to a local
+`lb-custom` page, where the check verifies the host theme and rendered stylesheet
+alongside the updated block data and applied custom CSS.
+
+`--self-test` repeats the checks and verifies that the assertions detect these
+changes: recolored text inside the compared element of each working-tree
+screenshot, with the element box and page size unchanged; a blank menu; a stale
+theme attribute; missing import notices; unreadable overlays; missing logo
+rules; and altered theme, data or CSS on the external block page. A recolored
+screenshot that matches either build fails, so a hidden or transparent element
+cannot pass. The changes alter only the page DOM, never extension storage.
+Screenshot and overlay changes happen in separate tabs that the check then
+closes. The other changes happen in the main tab and remain until its next
+navigation or the end of the session. Both commands close their named CLI
+sessions and print the temporary evidence directory containing the PNGs and CLI
+results.
+
+The screenshot comparison covers only each page's initial state in Chromium on
+the system running the check, and the overlay checks cover the two fixture host
+styles. Other tabs, dialogs and states after interaction, assistive technology,
+other operating systems, browser chrome and signed-in Chrome Sync require
+separate verification.
+
 ## Legacy localized block URLs
 
 Saved or imported `blockURL<N>` values matching the exact legacy internal form `^\/?(?:\w+\/)?((?:blocked|delayed|password)\.html\?\$S&\$U)$` (for example `it/blocked.html?$S&$U`, `/pt_BR/password.html?$S&$U`, or `/delayed.html?$S&$U`) are normalized to `<page>.html?$S&$U` by `normalizeLegacyBlockURL()` in `common.js` (called from `getLocalizedURL()` at runtime and when loading or importing options in `options.js`).
