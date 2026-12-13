@@ -80,29 +80,37 @@
 
 	"blockedPageTitle": { "message": "Site Blocked" },
 
-	"blockedWarning": { "message": "The page you're trying to access has been blocked by {link}." },
+	"blockedWarning": { "message": "Site blocked" },
 
-	"delayedWarning": { "message": "The page you're trying to access has been temporarily blocked by {link}." },
+	"delayedWarning": { "message": "Access after a wait" },
 
-	"blockedSetDefault": { "message": "Block Set" },
+	"passwordWarning": { "message": "Password required" },
 
-	"blockedKeywordMatched": { "message": "Keyword matched: {lbKeywordMatch}" },
+	"blockedSetDefault": { "message": "Block set" },
 
-	"blockedUnblockText": { "message": "The page will be unblocked at: {lbUnblockTime}" },
+	"blockedGroupLabel": { "message": "Block set" },
 
-	"blockedEndOfTime": { "message": "the end of time" },
+	"blockedKeywordMatched": { "message": "Matched keyword: {lbKeywordMatch}" },
 
-	"delayedCountdownText": { "message": "The page will be unblocked in {lbDelaySeconds} second(s)." },
+	"blockedUnblockLabel": { "message": "Scheduled unblock" },
 
-	"passwordPrompt": { "message": "Enter the password to access the blocked page:" },
+	"blockedNoUnblockTime": { "message": "No unblock time is currently available." },
 
-	"blockedCustomMsgIntro": { "message": "A message from yourself:" },
+	"delayedGroupUnblockLabel": { "message": "Group unblock time" },
 
-	"supportNotice": { "message": "LeechBlock will always be free to use, but if it has improved your life,{br1}please consider supporting its continued development by{br2}{contribution} or {review}." },
+	"delayedCountdownText": { "message": "Access in {lbDelaySeconds} s" },
 
-	"supportContributionLink": { "message": "making a contribution" },
+	"delayedInterrupted": { "message": "The countdown stopped because you left this page. Restart it and stay on this page until it finishes." },
 
-	"supportReviewLink": { "message": "writing a review" },
+	"delayedRestart": { "message": "Restart countdown" },
+
+	"passwordPrompt": { "message": "Enter the password to access this site" },
+
+	"passwordSubmit": { "message": "Unlock" },
+
+	"passwordIncorrect": { "message": "Incorrect password. Try again." },
+
+	"blockedCustomMsgIntro": { "message": "Message from yourself" },
 
 	"importThemeNormalized": { "message": "The imported theme is no longer available: Automatic will be used when you save the options." }
 

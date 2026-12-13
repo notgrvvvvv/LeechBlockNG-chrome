@@ -22,40 +22,44 @@ const LANGUAGES = [
 		uiLang: "de",
 		expectedHtmlLang: "en",
 		expectedBlockedTitle: "Site Blocked",
-		expectedWarning: "The page you're trying to access has been blocked by LeechBlock.",
-		expectedPasswordPrompt: "Enter the password to access the blocked page:",
+		expectedWarning: "Site blocked",
+		expectedPasswordWarning: "Password required",
+		expectedPasswordPrompt: "Enter the password to access this site",
 		expectedPopupOptions: "Options",
-		expectedCountdownRegex: /^The page will be unblocked in \d+ second\(s\)\.$/,
+		expectedCountdownRegex: /^Access in \d+ s$/,
 		expectedCommandOptions: "Open the options page",
 	},
 	{
 		uiLang: "it-CH",
 		expectedHtmlLang: "it",
 		expectedBlockedTitle: "Sito bloccato",
-		expectedWarning: "La pagina a cui stai tentando di accedere è stata bloccata da LeechBlock.",
-		expectedPasswordPrompt: "Inserisci la password per accedere alla pagina bloccata:",
+		expectedWarning: "Sito bloccato",
+		expectedPasswordWarning: "Password richiesta",
+		expectedPasswordPrompt: "Inserisci la password per accedere al sito",
 		expectedPopupOptions: "Opzioni",
-		expectedCountdownRegex: /^La pagina verrà sbloccata tra \d+ secondi\.$/,
+		expectedCountdownRegex: /^Accesso tra \d+ s$/,
 		expectedCommandOptions: "Apri la pagina delle opzioni",
 	},
 	{
 		uiLang: "it",
 		expectedHtmlLang: "it",
 		expectedBlockedTitle: "Sito bloccato",
-		expectedWarning: "La pagina a cui stai tentando di accedere è stata bloccata da LeechBlock.",
-		expectedPasswordPrompt: "Inserisci la password per accedere alla pagina bloccata:",
+		expectedWarning: "Sito bloccato",
+		expectedPasswordWarning: "Password richiesta",
+		expectedPasswordPrompt: "Inserisci la password per accedere al sito",
 		expectedPopupOptions: "Opzioni",
-		expectedCountdownRegex: /^La pagina verrà sbloccata tra \d+ secondi\.$/,
+		expectedCountdownRegex: /^Accesso tra \d+ s$/,
 		expectedCommandOptions: "Apri la pagina delle opzioni",
 	},
 	{
 		uiLang: "en",
 		expectedHtmlLang: "en",
 		expectedBlockedTitle: "Site Blocked",
-		expectedWarning: "The page you're trying to access has been blocked by LeechBlock.",
-		expectedPasswordPrompt: "Enter the password to access the blocked page:",
+		expectedWarning: "Site blocked",
+		expectedPasswordWarning: "Password required",
+		expectedPasswordPrompt: "Enter the password to access this site",
 		expectedPopupOptions: "Options",
-		expectedCountdownRegex: /^The page will be unblocked in \d+ second\(s\)\.$/,
+		expectedCountdownRegex: /^Access in \d+ s$/,
 		expectedCommandOptions: "Open the options page",
 	},
 ];
@@ -224,6 +228,7 @@ async function runLanguageScenario(config, port) {
 		expectedHtmlLang,
 		expectedBlockedTitle,
 		expectedWarning,
+		expectedPasswordWarning,
 		expectedPasswordPrompt,
 		expectedPopupOptions,
 		expectedCountdownRegex,
@@ -607,7 +612,7 @@ async function runLanguageScenario(config, port) {
 			pathname: location.pathname,
 			htmlLang: document.documentElement.lang,
 			warningText: document.querySelector("#lbWarningMsgDiv h1")?.textContent?.trim() || "",
-			promptText: document.querySelector("#lbPasswordForm p[data-i18n='passwordPrompt']")?.textContent?.trim() || "",
+			promptText: document.querySelector("#lbPasswordForm label[for='lbPasswordInput']")?.textContent?.trim() || "",
 		}));
 		const passwordUrlOk =
 			passwordUrl.startsWith(`chrome-extension://${extId}/password.html?`) &&
@@ -617,7 +622,7 @@ async function runLanguageScenario(config, port) {
 			uiLang,
 			"upgrade-password-i18n",
 			passwordInfo.htmlLang === expectedHtmlLang &&
-				passwordInfo.warningText === expectedWarning &&
+				passwordInfo.warningText === expectedPasswordWarning &&
 				passwordInfo.promptText === expectedPasswordPrompt,
 			`lang=${passwordInfo.htmlLang} (expected ${expectedHtmlLang}), heading="${passwordInfo.warningText}", prompt="${passwordInfo.promptText}"`
 		);

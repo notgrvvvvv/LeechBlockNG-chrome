@@ -2,26 +2,28 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import https from "node:https";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { playwrightCLI } from "./lib/playwright-session.mjs";
 import { readPixels } from "./lib/token-pixels.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const baseline = "a50b5ed80a8f5155f92e17ea705c383c6643fd0c";
 const selfTest = process.argv.includes("--self-test");
 const out = fs.mkdtempSync(join(tmpdir(), "lbng-theme-compat-"));
-// T-013 redesigns the popup on the token stylesheet (ADR 0004), so its pixels
-// no longer match the baseline. The popup leaves only this comparison: the
-// current build still opens it in every scenario for the theme, settled and
-// distinct-theme checks. tests/e2e/popup.mjs checks the new popup.
+// T-012 moves the three block pages to the token components, and
+// tests/e2e/block-pages.mjs checks them. T-013 redesigns the popup on the token
+// stylesheet (ADR 0004), so its pixels no longer match the baseline. The popup
+// leaves only this comparison: the current build still opens it in every
+// scenario for the theme, settled and distinct-theme checks.
+// tests/e2e/popup.mjs checks the new popup.
 const comparePages = {
-	options: "#form", blocked: "#lbBlockedURL", delayed: "#lbBlockedURL",
-	password: "#lbBlockedURL", lockdown: "#form", override: "#form", stats: "#statsTable",
+	options: "#form", lockdown: "#form", override: "#form", stats: "#statsTable",
 	"add-sites": "#form", diagnostics: "#form",
 };
 // Pages on lb-ui.css, without a theme link. The value is the element to wait for.
@@ -69,38 +71,6 @@ function checkLegacyAssets(dir) {
 	}
 }
 
-async function cli(session, ...args) {
-	const command = ["--json", `-s=${session}`, ...args];
-	const windows = process.platform === "win32";
-	const flags = windows ? [
-		"-NoProfile", "-NonInteractive", "-Command",
-		`& playwright-cli ${command.map(arg => `'${arg.replaceAll("'", "''")}'`).join(" ")}`,
-	] : command;
-	const log = join(out, `${session}-${args[0]}`);
-	const stdout = fs.openSync(`${log}.json`, "w");
-	const stderr = fs.openSync(`${log}.stderr`, "w");
-	let child;
-	try {
-		child = spawn(windows ? "powershell.exe" : "playwright-cli", flags, {
-			cwd: out, stdio: ["ignore", stdout, stderr], windowsHide: true,
-			env: { ...process.env, NO_UPDATE_NOTIFIER: "1" },
-		});
-	} finally {
-		fs.closeSync(stdout);
-		fs.closeSync(stderr);
-	}
-	// The detached Windows CLI daemon can inherit output handles. Wait for
-	// the command process to exit instead of waiting for its pipes to close.
-	const status = await new Promise((resolveExit, reject) => {
-		child.once("error", reject);
-		child.once("exit", resolveExit);
-	});
-	const result = JSON.parse(fs.readFileSync(`${log}.json`, "utf8"));
-	if (result.isError) throw new Error(result.error);
-	if (status !== 0) throw new Error(`playwright-cli ${args[0]} exited with status ${status}; see ${log}.stderr`);
-	return result;
-}
-
 async function runBrowser(build, extension, input) {
 	const session = `lbng-theme-${build}-${crypto.randomUUID().slice(0, 8)}`;
 	const config = `${build}.json`;
@@ -128,11 +98,11 @@ async function runBrowser(build, extension, input) {
 	fs.writeFileSync(join(out, code),
 		`async page => (${exercise})(page, ${JSON.stringify(input)}, ${readPixels})`);
 	try {
-		await cli(session, "open", "about:blank", `--profile=${build}-profile`, `--config=${config}`);
-		const { result } = await cli(session, "run-code", `--filename=${code}`);
+		await playwrightCLI(out, session, "open", "about:blank", `--profile=${build}-profile`, `--config=${config}`);
+		const { result } = await playwrightCLI(out, session, "run-code", `--filename=${code}`);
 		return JSON.parse(result);
 	} finally {
-		await cli(session, "close");
+		await playwrightCLI(out, session, "close");
 	}
 }
 
@@ -308,19 +278,11 @@ async function exercise(page, { build, out, site, comparePages, tokenPages, scen
 					await tab.emulateMedia({ colorScheme: system, reducedMotion: "reduce" });
 					await tab.clock.install({ time: fixedTime });
 					await tab.clock.pauseAt(new Date(fixedTime.getTime() + 1000));
-					const query = ["blocked", "delayed", "password"].includes(name) ? `?1&${blockedURL}` : "";
-					await openExtension(tab, name, theme, query);
+					await openExtension(tab, name, theme);
 					if (name === "options") {
 						// Options fades #form in with jQuery UI. Advance the paused
 						// clock by the same amount in both builds to finish the fade.
 						await tab.clock.runFor(1000);
-					}
-					if (query) {
-						await tab.waitForFunction(url => document.querySelector("#lbBlockedURL").textContent === url, blockedURL);
-						await tab.waitForFunction(() => document.querySelector("#lbLogoImg").naturalWidth > 0);
-					}
-					if (name === "delayed") {
-						check(`countdown/${label}`, await tab.locator("#lbDelaySeconds").innerText() === "42");
 					}
 					if (build === "current") {
 						const actual = await tab.locator("html").getAttribute("data-theme");
@@ -558,16 +520,21 @@ async function exercise(page, { build, out, site, comparePages, tokenPages, scen
 	}
 
 	async function checkLogo() {
+		const openBlocked = async () => {
+			await page.goto(`${origin}/blocked.html?1&${blockedURL}`);
+			await page.waitForFunction(url => document.documentElement.dataset.theme === "dark"
+				&& document.querySelector("#lbBlockedURL").textContent === url
+				&& document.querySelector("#lbLogoImg").naturalWidth > 0, blockedURL);
+		};
 		await seed({ theme: "dark" });
-		await openExtension(page, "blocked", "dark", `?1&${blockedURL}`);
+		await openBlocked();
 		const image = page.locator("#lbLogoImg");
-		await page.waitForFunction(() => document.querySelector("#lbLogoImg").naturalWidth > 0);
 		check("custom-css/logo/visible-without-rule", await image.isVisible());
 		for (const id of ["lbLogoDiv", "lbLogoImg"]) {
 			await test(`custom-css/${id}`, async () => {
 				const css = `#${id} { display: none; }`;
 				await seed({ theme: "dark", customStyle: css });
-				await openExtension(page, "blocked", "dark", `?1&${blockedURL}`);
+				await openBlocked();
 				const target = page.locator(`#${id}`);
 				const other = page.locator(id === "lbLogoDiv" ? "#lbLogoImg" : "#lbLogoDiv");
 				const hidden = async () => await target.evaluate(element => getComputedStyle(element).display) === "none"

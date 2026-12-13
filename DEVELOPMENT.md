@@ -56,8 +56,8 @@ in the forced Light and Dark themes, at 1x and 2x; Automatic is checked through
 computed styles at 1x only. At 1x it also checks the section open and close
 timing (`--dur-section`) and that `prefers-reduced-motion: reduce` removes
 transitions and animations. The component check verifies `--dur-enter` and
-`--enter-stagger` as resolved token values. The popup check verifies the popup
-entrance motion that uses them.
+`--enter-stagger` as resolved token values. The block pages use them for entry
+motion, and the popup check verifies the popup entrance motion that uses them.
 The second command checks that the same assertions catch injected defects,
 including a snapping section height, a painted section background, an information
 graphic on the dark card highlight, and a real CSP violation.
@@ -71,8 +71,8 @@ user on 2026-12-12).
 
 Limits of these checks:
 
-- They cover the synthetic page `tests/components.html`. The popup has its own
-  browser check and screenshots for density review.
+- They cover the synthetic page `tests/components.html`. The block pages and the
+  popup have their own browser checks and screenshots for density review.
 - They run in headless Playwright Chromium with an sRGB color profile and no
   font hinting, on one operating system. Forced colors (high contrast mode),
   other system fonts, physical monitors, screen readers, full keyboard use and
@@ -99,15 +99,15 @@ node tests/e2e/theme-compat.mjs --self-test
 
 The check launches the working tree and a Git archive of
 `a50b5ed80a8f5155f92e17ea705c383c6643fd0c` in separate temporary Chromium profiles.
-It compares the dimensions and decoded RGBA pixels of 36 full-page screenshot
+It compares the dimensions and decoded RGBA pixels of 24 full-page screenshot
 pairs, each showing a page in its initial state after loading. The matrix covers
-Options, Blocked, Delayed, Password, Lockdown, Override, Statistics,
+Options, Lockdown, Override, Statistics,
 Add Sites and Diagnostics in Light, Dark and Automatic with both system color
 schemes. Forced themes use the opposite system scheme. Both builds use the same
 English locale, UTC time zone, jQuery UI files, 1240 × 1000 viewport and
 1× scale, with the page clock paused at a fixed time. The check waits for the
-page and theme stylesheet, uses fixed fixture settings and time data, and
-captures the delayed page at 42 seconds. Options fades its form in with
+page and theme stylesheet and uses fixed fixture settings and time data.
+Options fades its form in with
 jQuery UI, so the check advances the Options clock by one second in both builds
 before the capture. Before each capture, the element the check waits for (such
 as `#form` or `#statsTable`) and its ancestors must have a computed opacity of 1,
@@ -116,9 +116,14 @@ verifies that `common.js`, `content.js`, `content.css`, `fonts.css` and every
 file the archive holds under `fonts/` and `themes/` are byte-identical in the
 working tree.
 
+T-012 redesigns Blocked, Delayed and Password with the token stylesheet under
+ADR 0004. The block-page check below covers the new composition and interactions,
+including the initial delay of 42 seconds. The theme compatibility check still
+checks the block-page logo rules and the external `lb-custom` page.
+
 T-013 redesigns the popup with the token stylesheet under ADR 0004, so its
-pixels no longer match the baseline and it is the only page removed from the
-comparison. The working-tree run still opens the popup in every scenario. It
+pixels no longer match the baseline and it leaves the comparison too. The
+working-tree run still opens the popup in every scenario. It
 waits for `lb-ui.css` and for the stored theme to be read and applied, because
 the popup has no theme link, then checks `data-theme`, the settled state and
 that Light differs from Dark and Automatic light from Automatic dark. The popup
@@ -270,6 +275,60 @@ Keyboard and contrast tests run in a tab;
 the real popup is checked for size, theme and effects only. Screen readers,
 forced colors, other operating systems and fonts, and a packaged `.crx`
 require separate checks.
+
+### Block, delay and password pages
+
+The internal pages load `lb-ui.css` and `block.css`. Their compatibility IDs
+and custom CSS hook are shared with the existing block script. Blocked and
+Password show an explicit message when the worker provides no unblock time.
+Delayed shows its countdown and the group's scheduled unblock time when
+available. When losing focus interrupts the countdown, the page displays the
+reason and offers to restart the full wait. Restart reloads the same delay
+page, which asks the worker for the current block settings before starting a
+new countdown. An incorrect password clears the field and displays an error
+until the user edits it. Tag-level custom display styles leave elements with
+the `hidden` attribute hidden. Custom styles can still set the display of the
+logo by either compatibility ID or the `.logo` class.
+
+Run both commands with Playwright Chromium and `playwright-cli` on PATH.
+
+```sh
+node tests/e2e/block-pages.mjs
+node tests/e2e/block-pages.mjs --self-test
+```
+
+The working-tree extension blocks a loopback fixture in English and Italian.
+The check exercises saved rules with and without optional content, custom
+styles on the legacy IDs and classes, focus loss and restart, password
+rejection and acceptance, and the completed navigations. It records the
+first rendered countdown value to verify the initial 42-second display.
+The restart tests use real time, observe the full count and its first decrement,
+and measure from activation to navigation commit with a one-second tolerance.
+One scenario raises the stored delay while the countdown is interrupted,
+changes the focus setting and other block details, and verifies that the
+keyword survives the reload. Another saves tag-level display rules and checks
+that the restart control, optional unblock time and password error are hidden
+in the appropriate states. Unit tests cover the block script on partial external
+pages. The browser check also measures Light, Dark and Automatic styles with
+both system schemes, horizontal overflow at 390, 768 and 1280 px, and reduced
+motion on elements and their pseudo-elements. It collects console errors,
+CSP violations and requests outside the fixture and extension.
+
+Visible contrast uses the shared PNG sampler in Light and Dark at 1× and 2×.
+It compares each rendered text run with its local background and samples the
+straight segments of control borders and keyboard focus rings against adjacent
+pixels, including hover shadows. Text and controls sit on the raised card or
+on their own opaque component backgrounds, over the page's grain and glow.
+The commands print a temporary folder with screenshots for reviewing density
+and composition. The self-test makes the restart start an in-page countdown
+with stale settings, and separately starts a second interval while the first
+is still running. In each case the fixture opens before the elapsed-time
+assertion allows it. It also checks that the assertions detect display and
+specificity regressions, a missing ID, a support link, low-contrast text, a
+transition under reduced motion and a hidden password error. The timing check
+detects departures beyond its one-second tolerance on the tested loopback
+fixture. User visual review, assistive technology and other platforms require
+separate checks.
 
 ## Legacy localized block URLs
 

@@ -1,0 +1,130 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+.block-card {
+	box-sizing: border-box;
+	display: grid;
+	gap: var(--space);
+	max-inline-size: 40rem;
+	margin: clamp(var(--space), 8vh, 5rem) auto var(--space);
+	inline-size: calc(100% - var(--space) * 2);
+	overflow-wrap: anywhere;
+}
+
+.block-card :where(h1, p, dl, dd, blockquote) {
+	margin: 0;
+}
+
+:where(#lbBlockingPage, #lbDelayingPage, #lbPasswordPage) [hidden] {
+	display: none !important;
+}
+
+.block-header {
+	display: flex;
+	align-items: center;
+	gap: calc(var(--space) / 2);
+}
+
+:where(.block-header) .logo {
+	display: block;
+}
+
+.block-header h1 {
+	font-size: clamp(1.5rem, 3vw, 2rem);
+	line-height: 1.2;
+}
+
+.block-info {
+	display: grid;
+	gap: calc(var(--space) / 2);
+}
+
+.block-info > .lb-link {
+	justify-self: start;
+	font-size: 1.25rem;
+	font-weight: 650;
+}
+
+.block-info > .lb-link:not([href]) {
+	color: var(--text);
+}
+
+.block-details {
+	display: grid;
+	gap: calc(var(--space) / 3);
+}
+
+.block-detail:not([hidden]) {
+	display: grid;
+	grid-template-columns: minmax(0, 9rem) minmax(0, 1fr);
+	gap: calc(var(--space) / 2);
+}
+
+.block-detail dt,
+#lbCustomMsgDiv > p {
+	color: var(--text-muted);
+}
+
+:where(.block-info) :is(.time, .delay, .keyword) {
+	font-weight: 650;
+}
+
+:where(.block-info) :is(.time, .delay) {
+	font-variant-numeric: tabular-nums;
+}
+
+#lbCountdownText {
+	font-size: 1.25rem;
+}
+
+.block-interruption .lb-button,
+#lbPasswordError {
+	margin-block-start: calc(var(--space) / 2);
+}
+
+.block-password-controls {
+	display: flex;
+	flex-wrap: wrap;
+	gap: calc(var(--space) / 2);
+	margin-block-start: calc(var(--space) / 3);
+}
+
+.block-password-controls .lb-field {
+	flex: 1 1 12rem;
+	min-inline-size: 0;
+}
+
+#lbCustomMsg {
+	border-inline-start: 2px solid var(--divider);
+	margin-block-start: calc(var(--space) / 3);
+	padding-inline-start: calc(var(--space) / 2);
+}
+
+@media (max-width: 32rem) {
+	.block-detail:not([hidden]) {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.block-card > * {
+		animation: block-enter var(--dur-enter) var(--ease) backwards;
+	}
+
+	.block-card > .block-info {
+		animation-delay: var(--enter-stagger);
+	}
+
+	.block-card > :nth-child(n + 3) {
+		animation-delay: calc(var(--enter-stagger) * 2);
+	}
+
+	@keyframes block-enter {
+		from {
+			opacity: 0;
+			transform: translateY(4px);
+		}
+	}
+}

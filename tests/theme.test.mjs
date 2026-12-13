@@ -22,13 +22,13 @@ function sha256NormalizedLf(bytes) {
 
 const THEME_PAGES = [
 	{ html: "add-sites.html", script: "/add-sites.js" },
-	{ html: "blocked.html", script: "/blocked.js" },
-	{ html: "delayed.html", script: "/blocked.js" },
+	{ html: "blocked.html", script: "/blocked.js", tokens: true },
+	{ html: "delayed.html", script: "/blocked.js", tokens: true },
 	{ html: "diagnostics.html", script: "/diagnostics.js" },
 	{ html: "lockdown.html", script: "/lockdown.js" },
 	{ html: "options.html", script: "/options.js" },
 	{ html: "override.html", script: "/override.js" },
-	{ html: "password.html", script: "/blocked.js" },
+	{ html: "password.html", script: "/blocked.js", tokens: true },
 	{ html: "popup.html", script: "/popup.js", tokens: true },
 	{ html: "stats.html", script: "/stats.js" },
 ];
@@ -252,8 +252,8 @@ test("blocked.js applies theme only on chrome-extension: pages and skips theme o
 	assert.equal(lbBlockedURL.innerText, "https://example.com/page");
 	assert.equal(lbBlockedSet.innerText, "Block Set 2");
 
-	// Case 2: chrome-extension: page with theme.js
-	const extFake = createFakeDocument({ hasThemeLink: true });
+	// Case 2: token-based chrome-extension: page with theme.js and no theme link
+	const extFake = createFakeDocument({ hasThemeLink: false });
 	const extContext = {
 		chrome: { runtime: { sendMessage: () => Promise.resolve(null) } },
 		document: extFake.document,
@@ -264,12 +264,89 @@ test("blocked.js applies theme only on chrome-extension: pages and skips theme o
 	vm.runInContext(fs.readFileSync(path.join(ROOT, "theme.js"), "utf8"), extContext);
 	vm.runInContext(blockedCode, extContext, { filename: blockedPath });
 	extContext.processBlockInfo({ theme: "dark" });
-	assert.equal(extFake.themeLink.href, "/themes/dark.css");
 	assert.equal(extFake.documentElement.getAttribute("data-theme"), "dark");
 
 	extContext.processBlockInfo({ theme: "spruce" });
-	assert.equal(extFake.themeLink.href, "/themes/default.css");
 	assert.equal(extFake.documentElement.hasAttribute("data-theme"), false);
+});
+
+function loadPartialBlockPage(extraElements, info) {
+	const { document } = createFakeDocument({ hasThemeLink: false, extraElements });
+	document.hasFocus = () => false;
+	const requests = [];
+	const timer = {};
+	let reloads = 0;
+	const context = {
+		document,
+		location: { protocol: "https:", reload: () => { reloads++; } },
+		chrome: { runtime: { sendMessage(message) {
+			requests.push(message.type);
+			if (message.type === "blocked") return { then: receive => receive(info) };
+		} } },
+		window: {
+			setInterval(handler, _, countdown) {
+				timer.tick = () => handler(countdown);
+				return 1;
+			},
+			clearInterval(id) { timer.cleared = id; },
+		},
+	};
+	const blockedPath = path.join(ROOT, "blocked.js");
+	vm.runInNewContext(fs.readFileSync(blockedPath, "utf8"), context, { filename: blockedPath });
+	return { requests, timer, reloads: () => reloads };
+}
+
+test("external block page with a password error and no form can reject, edit, and submit a password", () => {
+	const classes = new Set();
+	const attributes = new Map();
+	const lbPasswordInput = {
+		value: "wrong",
+		classList: { add: name => classes.add(name), remove: name => classes.delete(name) },
+		focus() {},
+		setAttribute: (name, value) => attributes.set(name, value),
+		removeAttribute: name => attributes.delete(name),
+	};
+	const lbPasswordSubmit = { disabled: true };
+	const lbPasswordError = { hidden: true, id: "lbPasswordError" };
+	const { requests } = loadPartialBlockPage({ lbPasswordInput, lbPasswordSubmit, lbPasswordError }, { password: "example" });
+	assert.equal(lbPasswordSubmit.disabled, false);
+	lbPasswordSubmit.onclick();
+	assert.equal(lbPasswordInput.value, "");
+	assert.equal(lbPasswordError.hidden, false);
+	assert.equal(attributes.get("aria-invalid"), "true");
+	assert.equal(classes.has("error"), true);
+	assert.deepEqual(requests, ["blocked"]);
+
+	lbPasswordInput.value = "example";
+	lbPasswordInput.oninput();
+	assert.equal(lbPasswordError.hidden, true);
+	assert.equal(attributes.has("aria-invalid"), false);
+	assert.equal(classes.has("error"), false);
+	lbPasswordSubmit.onclick();
+	assert.deepEqual(requests, ["blocked", "password"]);
+});
+
+test("external delay page can restart without an interruption block or countdown label", () => {
+	const lbDelaySeconds = {};
+	const lbDelayRestart = {};
+	const { timer, requests, reloads } = loadPartialBlockPage({ lbDelaySeconds, lbDelayRestart }, { delaySecs: 4, delayCancel: true });
+	assert.equal(lbDelaySeconds.innerText, 4);
+	timer.tick();
+	assert.equal(timer.cleared, 1);
+	lbDelayRestart.onclick();
+	assert.equal(reloads(), 1);
+	assert.deepEqual(requests, ["blocked"]);
+});
+
+test("external delay page without a restart button keeps the legacy cancellation display", () => {
+	const lbCountdownText = { style: {} };
+	const lbDelaySeconds = {};
+	const { timer, requests } = loadPartialBlockPage({ lbDelaySeconds, lbCountdownText }, { delaySecs: 4, delayCancel: true });
+	timer.tick();
+	assert.equal(timer.cleared, 1);
+	assert.equal(lbCountdownText.style.textDecoration, "line-through");
+	assert.equal(lbDelaySeconds.innerText, 4);
+	assert.deepEqual(requests, ["blocked"]);
 });
 
 test("popup.js applies and normalizes theme via theme.js", async () => {
