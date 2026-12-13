@@ -60,15 +60,23 @@
 
 	"popupStatistics": { "message": "Statistics" },
 
-	"popupAddSites": { "message": "Add Sites" },
+	"popupAddSites": { "message": "Add sites" },
 
 	"popupCancelOverride": { "message": "Cancel Override" },
 
-	"popupResetRollover": { "message": "Reset Rollover Time" },
+	"popupResetRollover": { "message": "Reset rollover time" },
 
-	"popupDiscardTime": { "message": "Discard Remaining Time" },
+	"popupDiscardTime": { "message": "Discard remaining time" },
 
-	"popupOnlineSupport": { "message": "Online Support" },
+	"popupOnlineSupport": { "message": "Online support" },
+
+	"popupMainGroup": { "message": "Main actions" },
+
+	"popupMoreGroup": { "message": "More actions" },
+
+	"popupActiveTabGroup": { "message": "Active tab" },
+
+	"popupActiveTabNote": { "message": "These act on the block set that will block the active tab first, if it has a time limit." },
 
 	"blockedPageTitle": { "message": "Site Blocked" },
 

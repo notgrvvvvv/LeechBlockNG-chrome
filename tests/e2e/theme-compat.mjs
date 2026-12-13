@@ -15,11 +15,17 @@ const root = fileURLToPath(new URL("../../", import.meta.url));
 const baseline = "a50b5ed80a8f5155f92e17ea705c383c6643fd0c";
 const selfTest = process.argv.includes("--self-test");
 const out = fs.mkdtempSync(join(tmpdir(), "lbng-theme-compat-"));
+// T-013 redesigns the popup on the token stylesheet (ADR 0004), so its pixels
+// no longer match the baseline. The popup leaves only this comparison: the
+// current build still opens it in every scenario for the theme, settled and
+// distinct-theme checks. tests/e2e/popup.mjs checks the new popup.
 const comparePages = {
-	options: "#form", popup: "#button-container", blocked: "#lbBlockedURL", delayed: "#lbBlockedURL",
+	options: "#form", blocked: "#lbBlockedURL", delayed: "#lbBlockedURL",
 	password: "#lbBlockedURL", lockdown: "#form", override: "#form", stats: "#statsTable",
 	"add-sites": "#form", diagnostics: "#form",
 };
+// Pages on lb-ui.css, without a theme link. The value is the element to wait for.
+const tokenPages = { popup: "#options" };
 const scenarios = [
 	{ id: "light", theme: "light", system: "dark" },
 	{ id: "dark", theme: "dark", system: "light" },
@@ -178,9 +184,29 @@ async function startFixture() {
 
 // Serialized as a single playwright-cli run-code function. Browser APIs below
 // operate on the unpacked extension, including its real MV3 service worker.
-async function exercise(page, { build, out, site, comparePages, scenarios, selfTest }, readPixels) {
+async function exercise(page, { build, out, site, comparePages, tokenPages, scenarios, selfTest }, readPixels) {
 	const context = page.context();
 	context.setDefaultTimeout(7500);
+	// A token page has no theme link to wait for. Record its stored theme reads
+	// and resolve each one a task after the page's own handler has run. A
+	// MessageChannel task still runs while a test clock is paused.
+	await context.addInitScript(() => {
+		if (location.protocol !== "chrome-extension:" || location.pathname !== "/popup.html") return;
+		const nextTask = () => new Promise(resolve => {
+			const { port1, port2 } = new MessageChannel();
+			port1.onmessage = () => resolve();
+			port2.postMessage(0);
+		});
+		window.themeCompatReads = [];
+		for (const area of [chrome.storage.local, chrome.storage.sync]) {
+			const get = area.get.bind(area);
+			area.get = (...args) => {
+				const promise = get(...args);
+				if ([args[0]].flat().includes("theme")) window.themeCompatReads.push(promise.then(nextTask, nextTask));
+				return promise;
+			};
+		}
+	});
 	const worker = context.serviceWorkers()[0] || await context.waitForEvent("serviceworker", { timeout: 10000 });
 	const origin = worker.url().replace(/\/[^/]+$/, "");
 	const results = [];
@@ -240,11 +266,18 @@ async function exercise(page, { build, out, site, comparePages, scenarios, selfT
 
 	async function openExtension(tab, name, theme, query = "") {
 		await tab.goto(`${origin}/${name}.html${query}`);
-		await tab.waitForFunction(theme => {
-			const link = document.getElementById("themeLink");
-			return link?.getAttribute("href") === `/themes/${theme || "default"}.css` && Boolean(link.sheet);
-		}, theme);
-		await tab.locator(comparePages[name]).waitFor({ state: "visible" });
+		if (tokenPages[name]) {
+			await tab.waitForFunction(() => [...document.styleSheets].some(sheet =>
+				sheet.href?.endsWith("/lb-ui.css") && sheet.cssRules.length > 0));
+			await tab.waitForFunction(() => window.themeCompatReads?.length > 0);
+			await tab.evaluate(() => Promise.all(window.themeCompatReads));
+		} else {
+			await tab.waitForFunction(theme => {
+				const link = document.getElementById("themeLink");
+				return link?.getAttribute("href") === `/themes/${theme || "default"}.css` && Boolean(link.sheet);
+			}, theme);
+		}
+		await tab.locator(comparePages[name] ?? tokenPages[name]).waitFor({ state: "visible" });
 		await tab.evaluate(() => document.fonts.ready.then(() => {}));
 	}
 
@@ -263,9 +296,11 @@ async function exercise(page, { build, out, site, comparePages, scenarios, selfT
 		}, png.toString("base64"));
 	}
 
+	// The baseline popup is not compared, so only the current build opens token pages.
+	const pages = build === "current" ? { ...comparePages, ...tokenPages } : comparePages;
 	for (const { id, theme, system } of scenarios) {
 		await seed({ theme, timedata1: [1773057600, 3600, 0, 0, 0, 0, 0, 0, 0] });
-		for (const name of Object.keys(comparePages)) {
+		for (const name of Object.keys(pages)) {
 			const label = `${id}/${name}`;
 			await test(`screenshot/${label}`, async () => {
 				const tab = track(await context.newPage());
@@ -293,7 +328,7 @@ async function exercise(page, { build, out, site, comparePages, scenarios, selfT
 					}
 					// The compared element and its ancestors must be fully opaque, with
 					// no jQuery animation still running on pages that load jQuery.
-					const target = tab.locator(comparePages[name]);
+					const target = tab.locator(pages[name]);
 					const settled = await target.evaluate(element => {
 						const transparent = [];
 						for (let node = element; node; node = node.parentElement) {
@@ -313,7 +348,7 @@ async function exercise(page, { build, out, site, comparePages, scenarios, selfT
 						path: `${out}/${filename}${suffix}.png`, fullPage: true, animations: "disabled", caret: "hide",
 					});
 					screenshots[label] = await rgbaDigest(tab, await shot(""));
-					if (selfTest && build === "current") {
+					if (selfTest && build === "current" && comparePages[name]) {
 						// Recolor only the text inside the compared element. A hidden or
 						// transparent element yields an unchanged screenshot.
 						const layout = () => target.evaluate(element => {
@@ -609,7 +644,7 @@ const reference = extractBaseline();
 checkLegacyAssets(reference);
 const server = await startFixture();
 try {
-	const input = { out, site: `https://127.0.0.1:${server.address().port}`, comparePages, scenarios, selfTest };
+	const input = { out, site: `https://127.0.0.1:${server.address().port}`, comparePages, tokenPages, scenarios, selfTest };
 	const baselineRun = await runBrowser("baseline", reference, { ...input, build: "baseline" });
 	const currentRun = await runBrowser("current", root, { ...input, build: "current" });
 	for (const result of [...baselineRun.results, ...currentRun.results]) record(result.name, result.passed, result.detail);
@@ -631,7 +666,7 @@ try {
 			}
 		}
 	}
-	for (const name of Object.keys(comparePages)) {
+	for (const name of Object.keys({ ...comparePages, ...tokenPages })) {
 		const { screenshots } = currentRun;
 		record(`screenshot/distinct-themes/${name}`,
 			Boolean(screenshots[`light/${name}`] && screenshots[`dark/${name}`]
