@@ -1,58 +1,58 @@
 <!DOCTYPE html>
 
-<html id="lbDelayingPage" lang="en">
+<html id="lbDelayingPage" class="lb-ui" lang="en">
 
 	<head>
 		<meta charset="utf-8">
-		<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-		<meta name="viewport" content="width=device-width, initial-scale=0.75, shrink-to-fit=no">
+		<meta name="viewport" content="width=device-width, initial-scale=1">
 		<title data-i18n="blockedPageTitle">Site Blocked</title>
 		<link rel="shortcut icon" href="/icons/leechblock32.ico" type="image/x-icon">
 		<link rel="icon" href="/icons/leechblock32.ico" type="image/x-icon">
-		<link rel="stylesheet" href="/fonts.css" type="text/css">
-		<link rel="stylesheet" href="/style.css" type="text/css">
-		<link id="themeLink" rel="stylesheet">
+		<link rel="stylesheet" href="/lb-ui.css">
+		<link rel="stylesheet" href="/block.css">
 		<style id="customStyle"></style>
 	</head>
 
 	<body>
+		<main class="lb-card block-card" aria-labelledby="blockHeading">
+			<header class="block-header">
+				<div id="lbLogoDiv">
+					<img id="lbLogoImg" src="/images/block-mark.svg" class="logo" width="36" height="36" alt="">
+				</div>
+				<div id="lbWarningMsgDiv">
+					<h1 id="blockHeading" data-i18n="delayedWarning">Access after a wait</h1>
+				</div>
+			</header>
 
-		<!-- logo -->
-		<div id="lbLogoDiv">
-			<a href="https://www.proginosko.com/leechblock/"><img id="lbLogoImg" src="/images/leechblock_logo.svg" class="logo" alt="LeechBlock logo" title="LeechBlock"></a>
-		</div>
+			<div id="lbBlockedDiv" class="block-info">
+				<a id="lbBlockedURLLink" target="_self" class="lb-link"><span id="lbBlockedURL"></span></a>
+				<dl class="block-details">
+					<div class="block-detail">
+						<dt data-i18n="blockedGroupLabel">Block set</dt>
+						<dd id="lbBlockedSet" data-i18n="blockedSetDefault">Block set</dd>
+					</div>
+					<div id="lbDelayUnblock" class="block-detail" hidden>
+						<dt data-i18n="delayedGroupUnblockLabel">Group unblock time</dt>
+						<dd id="lbUnblockText"><span id="lbUnblockTime" class="time"></span></dd>
+					</div>
+				</dl>
+				<p id="lbKeywordMatched" style="display: none;" data-i18n="blockedKeywordMatched">Matched keyword: <span id="lbKeywordMatch" class="keyword"></span></p>
+				<p id="lbCountdownText" data-i18n="delayedCountdownText" tabindex="-1">Access in <span id="lbDelaySeconds" class="delay">0</span> s</p>
+				<div id="lbDelayInterruption" class="block-interruption" hidden>
+					<p class="lb-alert lb-alert--warning" role="status" data-i18n="delayedInterrupted">The countdown stopped because you left this page. Restart it and stay on this page until it finishes.</p>
+					<button id="lbDelayRestart" type="button" class="lb-button" data-i18n="delayedRestart">Restart countdown</button>
+				</div>
+			</div>
 
-		<!-- warning message -->
-		<div id="lbWarningMsgDiv">
-			<h1 data-i18n="delayedWarning">The page you're trying to access has been temporarily blocked by <a href="https://www.proginosko.com/leechblock/" data-slot="link">LeechBlock</a>.</h1>
-		</div>
-
-		<!-- blocked site info -->
-		<div id="lbBlockedDiv">
-			<a id="lbBlockedURLLink" target="_self"><span id="lbBlockedURL"></span></a>
-			(<span id="lbBlockedSet" data-i18n="blockedSetDefault">Block Set</span>)
-			<p id="lbKeywordMatched" style="display: none;" data-i18n="blockedKeywordMatched">Keyword matched: <span id="lbKeywordMatch" class="keyword"></span></p>
-			<p id="lbCountdownText" data-i18n="delayedCountdownText">The page will be unblocked in <span id="lbDelaySeconds" class="delay">0</span> second(s).</p>
-		</div>
-
-		<!-- custom message (optional) -->
-		<div id="lbCustomMsgDiv" style="display: none;">
-			<p data-i18n="blockedCustomMsgIntro">A message from yourself:</p>
-			<blockquote id="lbCustomMsg"></blockquote>
-		</div>
-
-		<!-- support info -->
-		<div id="lbSupportDiv" class="support" data-i18n="supportNotice">
-			LeechBlock will always be free to use, but if it has improved your life,<br data-slot="br1">
-			please consider supporting its continued development by<br data-slot="br2">
-			<a href="https://www.paypal.me/JamesNAnderson" data-slot="contribution" data-i18n="supportContributionLink">making a contribution</a> or
-			<a href="https://chrome.google.com/webstore/detail/leechblock-ng/blaaajhemilngeeffpbfkdjjoefldkok" data-slot="review" data-i18n="supportReviewLink">writing a review</a>.
-		</div>
+			<div id="lbCustomMsgDiv" style="display: none;">
+				<p data-i18n="blockedCustomMsgIntro">Message from yourself</p>
+				<blockquote id="lbCustomMsg"></blockquote>
+			</div>
+		</main>
 
 		<script src="/i18n.js"></script>
 		<script src="/theme.js"></script>
 		<script src="/blocked.js"></script>
-
 	</body>
 
 </html>
