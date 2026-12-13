@@ -54,21 +54,29 @@
 
 	"popupOptions": { "message": "Opzioni" },
 
-	"popupLockdown": { "message": "Lockdown" },
+	"popupLockdown": { "message": "Blocco immediato" },
 
-	"popupOverride": { "message": "Permetti" },
+	"popupOverride": { "message": "Sblocco temporaneo" },
 
 	"popupStatistics": { "message": "Statistiche" },
 
-	"popupAddSites": { "message": "Aggiungi Siti" },
+	"popupAddSites": { "message": "Aggiungi siti" },
 
-	"popupCancelOverride": { "message": "Annulla Permesso" },
+	"popupCancelOverride": { "message": "Termina lo Sblocco temporaneo" },
 
-	"popupResetRollover": { "message": "Reimposta il Tempo\ndi Rollover" },
+	"popupResetRollover": { "message": "Azzera il Riporto del tempo" },
 
-	"popupDiscardTime": { "message": "Scarta il Tempo\nRimanente" },
+	"popupDiscardTime": { "message": "Scarta il tempo rimanente" },
 
-	"popupOnlineSupport": { "message": "Supporto Online" },
+	"popupOnlineSupport": { "message": "Supporto online" },
+
+	"popupMainGroup": { "message": "Azioni principali" },
+
+	"popupMoreGroup": { "message": "Altre azioni" },
+
+	"popupActiveTabGroup": { "message": "Scheda attiva" },
+
+	"popupActiveTabNote": { "message": "Usano il gruppo che blocca prima la scheda, anche senza limite o su alcuni siti consentiti." },
 
 	"blockedPageTitle": { "message": "Sito bloccato" },
 

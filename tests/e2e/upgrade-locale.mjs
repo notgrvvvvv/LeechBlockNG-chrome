@@ -10,6 +10,12 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..", "..");
 const BASE_COMMIT = "e88ef65427ade4f7b14703325500c0ede975ca1b";
 const JQUERY_UI_SRC = path.join(REPO_ROOT, "jquery-ui");
+// The nine popup actions and their catalog keys (T-013 keeps the IDs).
+const POPUP_LABELS = {
+	options: "popupOptions", lockdown: "popupLockdown", override: "popupOverride", stats: "popupStatistics",
+	addSites: "popupAddSites", cancelOverride: "popupCancelOverride", resetRollover: "popupResetRollover",
+	discardTime: "popupDiscardTime", onlineSupport: "popupOnlineSupport",
+};
 
 const LANGUAGES = [
 	{
@@ -20,7 +26,6 @@ const LANGUAGES = [
 		expectedPasswordWarning: "Password required",
 		expectedPasswordPrompt: "Enter the password to access this site",
 		expectedPopupOptions: "Options",
-		expectedResetRolloverHasBr: false,
 		expectedCountdownRegex: /^Access in \d+ s$/,
 		expectedCommandOptions: "Open the options page",
 	},
@@ -32,7 +37,6 @@ const LANGUAGES = [
 		expectedPasswordWarning: "Password richiesta",
 		expectedPasswordPrompt: "Inserisci la password per accedere al sito",
 		expectedPopupOptions: "Opzioni",
-		expectedResetRolloverHasBr: true,
 		expectedCountdownRegex: /^Accesso tra \d+ s$/,
 		expectedCommandOptions: "Apri la pagina delle opzioni",
 	},
@@ -44,7 +48,6 @@ const LANGUAGES = [
 		expectedPasswordWarning: "Password richiesta",
 		expectedPasswordPrompt: "Inserisci la password per accedere al sito",
 		expectedPopupOptions: "Opzioni",
-		expectedResetRolloverHasBr: true,
 		expectedCountdownRegex: /^Accesso tra \d+ s$/,
 		expectedCommandOptions: "Apri la pagina delle opzioni",
 	},
@@ -56,7 +59,6 @@ const LANGUAGES = [
 		expectedPasswordWarning: "Password required",
 		expectedPasswordPrompt: "Enter the password to access this site",
 		expectedPopupOptions: "Options",
-		expectedResetRolloverHasBr: false,
 		expectedCountdownRegex: /^Access in \d+ s$/,
 		expectedCommandOptions: "Open the options page",
 	},
@@ -130,6 +132,13 @@ function copyWorkingTree(targetDir) {
 		fs.copyFileSync(source, target);
 	}
 	fs.cpSync(JQUERY_UI_SRC, path.join(targetDir, "jquery-ui"), { recursive: true });
+}
+
+function readCatalog(locale) {
+	const messages = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "_locales", locale, "messages.json"), "utf8"));
+	return Object.fromEntries(Object.entries(POPUP_LABELS).map(([id, key]) => [
+		id, messages[key]?.message.replace(/\s+/g, " ").trim(),
+	]));
 }
 
 async function launchWithExtension(userDataDir, extDir, uiLang) {
@@ -222,7 +231,6 @@ async function runLanguageScenario(config, port) {
 		expectedPasswordWarning,
 		expectedPasswordPrompt,
 		expectedPopupOptions,
-		expectedResetRolloverHasBr,
 		expectedCountdownRegex,
 		expectedCommandOptions,
 	} = config;
@@ -377,7 +385,7 @@ async function runLanguageScenario(config, port) {
 			`lb-options="${optionsCmd?.description || ""}" (expected "${expectedCommandOptions}")`
 		);
 
-		// 4.1 Verify popup URL from chrome.action.getPopup({}) and popup.html localization / Italian line breaks
+		// 4.1 Verify popup URL from chrome.action.getPopup({}) and popup.html localization
 		const rawPopupUrl = await sw.evaluate(() => chrome.action.getPopup({}));
 		let resolvedPopupUrl = null;
 		try {
@@ -404,43 +412,53 @@ async function runLanguageScenario(config, port) {
 			waitUntil: "domcontentloaded",
 		});
 		await popupPage.waitForSelector("#options", { timeout: 10000 });
-		const popupInfo = await popupPage.evaluate(() => ({
+		const popupInfo = await popupPage.evaluate((ids) => ({
 			htmlLang: document.documentElement.lang,
-			labels: Object.fromEntries(
-				Array.from(document.querySelectorAll("#button-container button"), (button) => [
-					button.id, button.innerText.replace(/\s+/g, " ").trim(),
-				])
-			),
+			labels: Object.fromEntries(ids.map((id) => [
+				id, document.getElementById(id)?.innerText.replace(/\s+/g, " ").trim() ?? null,
+			])),
 			optionsText: document.querySelector("#options")?.textContent?.trim() || "",
-			resetRolloverHasBr: document.querySelector("#resetRollover br") !== null,
-			discardTimeHasBr: document.querySelector("#discardTime br") !== null,
-		}));
+			// The popup labels have no forced line breaks since T-013.
+			buttonsWithBr: ids.filter((id) => document.querySelector(`#${id} br`)),
+		}), Object.keys(POPUP_LABELS));
 		const popupOk =
 			popupUrlOk &&
 			popupInfo.htmlLang === expectedHtmlLang &&
 			popupInfo.optionsText === expectedPopupOptions &&
-			popupInfo.resetRolloverHasBr === expectedResetRolloverHasBr &&
-			popupInfo.discardTimeHasBr === expectedResetRolloverHasBr;
+			popupInfo.buttonsWithBr.length === 0;
 		recordResult(
 			uiLang,
 			"upgrade-popup-i18n",
 			popupOk,
-			`lang=${popupInfo.htmlLang}, #options="${popupInfo.optionsText}", #resetRollover<br>=${popupInfo.resetRolloverHasBr}, #discardTime<br>=${popupInfo.discardTimeHasBr}`
+			`lang=${popupInfo.htmlLang}, #options="${popupInfo.optionsText}", buttons with <br>: ${popupInfo.buttonsWithBr.join(", ") || "none"}`
 		);
 		await popupPage.close();
 
+		// Every label must come from the catalog of the UI locale. An Italian
+		// label must also differ from English wherever the two catalogs differ,
+		// so a button that lost its data-i18n binding (English HTML text) fails.
+		const catalog = readCatalog(expectedHtmlLang);
+		const english = readCatalog("en");
+		const labelIssues = Object.keys(POPUP_LABELS).flatMap((id) => {
+			const label = popupInfo.labels[id];
+			const issues = [];
+			if (!catalog[id] || label !== catalog[id]) issues.push(`#${id} "${label}" ≠ catalog "${catalog[id]}"`);
+			if (expectedHtmlLang !== "en" && catalog[id] !== english[id] && label === english[id]) {
+				issues.push(`#${id} shows the English "${label}"`);
+			}
+			return issues;
+		});
+		recordResult(
+			uiLang,
+			"upgrade-popup-labels-match-catalog",
+			labelIssues.length === 0,
+			labelIssues.join("; ") || `${expectedHtmlLang} catalog: ${Object.values(popupInfo.labels).join(" · ")}`
+		);
 		if (italianPopupLabels) {
-			const mismatches = Object.keys(italianPopupLabels).filter(
-				(id) => popupInfo.labels[id] !== italianPopupLabels[id]
-			);
-			recordResult(
-				uiLang,
-				"upgrade-all-italian-popup-labels",
-				Object.keys(italianPopupLabels).length === 9
-					&& Object.keys(popupInfo.labels).length === 9
-					&& mismatches.length === 0,
-				`mismatched buttons: ${mismatches.join(", ") || "none"}`
-			);
+			// Evidence only: T-013 rewords the Italian popup (glossary), so the
+			// base labels are expected to differ.
+			const changed = Object.keys(italianPopupLabels).filter((id) => popupInfo.labels[id] !== italianPopupLabels[id]);
+			console.log(`  [${uiLang}] base Italian popup labels changed by the upgrade: ${changed.join(", ") || "none"}`);
 		}
 
 		// 4a. Visit 127.0.0.1/blocked -> expect chrome-extension://<id>/blocked.html?...

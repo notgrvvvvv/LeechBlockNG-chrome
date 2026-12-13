@@ -29,7 +29,7 @@ const THEME_PAGES = [
 	{ html: "options.html", script: "/options.js" },
 	{ html: "override.html", script: "/override.js" },
 	{ html: "password.html", script: "/blocked.js", tokens: true },
-	{ html: "popup.html", script: "/popup.js" },
+	{ html: "popup.html", script: "/popup.js", tokens: true },
 	{ html: "stats.html", script: "/stats.js" },
 ];
 
@@ -175,6 +175,7 @@ test("extension scripts do not call setTheme and HTML pages load /theme.js befor
 			assert.match(src, /<html\b[^>]*class="lb-ui"/, `${html} should opt into the tokens`);
 			assert.match(src, /<link\b[^>]*href="\/lb-ui\.css"/, `${html} should load lb-ui.css`);
 			assert.doesNotMatch(src, /<link\b[^>]*(?:id="themeLink"|href="\/(?:themes\/|style\.css|fonts\.css))/, `${html} should omit the legacy stylesheets`);
+			assert.doesNotMatch(src, /jquery-ui|jquery\.js|ui-widget/, `${html} should not load jQuery UI (CP-12)`);
 		} else {
 			assert.match(src, /<link\b[^>]*id="themeLink"/, `${html} should contain #themeLink`);
 		}
@@ -355,7 +356,8 @@ test("popup.js applies and normalizes theme via theme.js", async () => {
 
 	let storedTheme = "spruce";
 	let useSync = false;
-	const fake = createFakeDocument({ hasThemeLink: true });
+	// popup.html is a token page without the legacy theme link (T-013).
+	const fake = createFakeDocument({ hasThemeLink: false });
 	fake.document.querySelector = () => ({ addEventListener: () => {} });
 	fake.document.addEventListener = () => {};
 	const ctx = {
@@ -379,15 +381,26 @@ test("popup.js applies and normalizes theme via theme.js", async () => {
 
 	ctx.initializePage();
 	await new Promise((r) => setTimeout(r, 0));
-	assert.equal(fake.themeLink.href, "/themes/default.css");
 	assert.equal(fake.documentElement.hasAttribute("data-theme"), false);
 
 	useSync = true;
 	storedTheme = "light";
 	ctx.initializePage();
 	await new Promise((r) => setTimeout(r, 0));
-	assert.equal(fake.themeLink.href, "/themes/light.css");
 	assert.equal(fake.documentElement.getAttribute("data-theme"), "light");
+
+	// Local storage is ignored while sync is enabled.
+	ctx.chrome.storage.local.get = (key) => Promise.resolve(key === "sync" ? { sync: true } : { theme: "light" });
+	storedTheme = "dark";
+	ctx.initializePage();
+	await new Promise((r) => setTimeout(r, 0));
+	assert.equal(fake.documentElement.getAttribute("data-theme"), "dark");
+
+	useSync = false;
+	ctx.chrome.storage.local.get = (key) => Promise.resolve(key === "sync" ? { sync: false } : { theme: "spruce" });
+	ctx.initializePage();
+	await new Promise((r) => setTimeout(r, 0));
+	assert.equal(fake.documentElement.hasAttribute("data-theme"), false);
 });
 
 test("options.js normalizes stored and imported themes and toggles #alertImportThemeNormalized", async () => {

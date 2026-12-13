@@ -4,7 +4,8 @@
 
 const browser = chrome;
 
-const SUPPORT_URL = "https://www.proginosko.com/leechblock/support/";
+// Fork repository until the definitive links (D12, T-070)
+const SUPPORT_URL = "https://github.com/notgrvvvvv/LeechBlockNG-chrome";
 
 // Initialize page
 //
