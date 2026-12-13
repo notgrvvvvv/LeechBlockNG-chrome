@@ -76,7 +76,7 @@
 
 	"popupActiveTabGroup": { "message": "Scheda attiva" },
 
-	"popupActiveTabNote": { "message": "Agiscono sul gruppo che bloccherà per primo la scheda attiva, se ha un limite di tempo." },
+	"popupActiveTabNote": { "message": "Usano il gruppo che blocca prima la scheda, anche senza limite o su alcuni siti consentiti." },
 
 	"blockedPageTitle": { "message": "Sito bloccato" },
 

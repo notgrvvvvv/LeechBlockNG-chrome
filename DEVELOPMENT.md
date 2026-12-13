@@ -162,12 +162,20 @@ and applies the stored theme through `applyTheme`. It is 340 px wide and keeps
 the nine action IDs and handlers. Three cards on the page background group the
 actions: Options (the primary button), Lockdown, Override and Statistics; Add
 sites and Cancel Override; and the two actions on the active tab, Reset rollover
-time and Discard remaining time. A line in the third card explains that these
-two act on the group that will block the active tab first, if it has a time
-limit, and both buttons reference it with `aria-describedby`. Online support is
-a text command below the cards and opens the fork repository until the
-definitive links (D12, T-070). The cards use a 12 px inset and the buttons
-6 px × 16 px padding, so every label fits on one line in English and Italian.
+time and Discard remaining time. A line in the third card explains that both
+act on the set that will block the active tab first, even with no time limit or
+on allowed sites when the count-allowed option (`countAllowed`) is enabled, and
+both buttons reference it with `aria-describedby`. The engine selects that set
+as the one with the fewest seconds left before blocking the tab. While a page
+is temporarily allowed after a delay or a password, the set of that allowance
+replaces any lower-numbered set, but a higher-numbered set with fewer seconds
+left still wins (`background.js`, `secsLeftSet`). On the extension's own block pages the engine exits early and
+does not recompute that set, so what the two actions do there is not verified.
+Online support is a
+text command below the cards and opens the fork repository until the definitive
+links (D12, T-070). The cards use a
+12 px inset and the buttons 6 px × 16 px padding, so every label fits on one
+line in English and Italian.
 
 UI-28 keeps only the short card shadow. In Light it is the short layer of
 `--elev-raised`. Dark has no short layer, so the popup uses
@@ -191,44 +199,63 @@ absence of a logo or visible original name. It checks computed token styles,
 the card surface and short shadow, and the entrance timing in Light, Dark and
 Automatic with both system schemes. Under `prefers-reduced-motion: reduce`
 every element and its `::before`, `::after` and `::backdrop` must have zero
-transition and animation timings. The keyboard test checks that Tab follows
-the visual order, every control shows the 3 px focus ring with a 2 px offset,
-Shift+Tab returns in reverse order, and Enter and Space activate each action.
-Visible contrast uses the shared PNG sampler in Light and Dark at 1× and 2×
-for text, borders and focus rings in 18 captures per theme, language and
-scale: the rest state, keyboard focus on each of the nine actions, and hover
-with focus on the eight buttons (Online support has no hover style). The real
-action popup, opened with `chrome.action.openPopup()`, must be 340 px wide and
-at most 600 px tall without scrolling.
+transition and animation timings. The keyboard test runs in both languages and
+both forced Light and Dark themes, checking that Tab follows the visual order,
+every control shows the 3 px focus ring with a 2 px offset, Shift+Tab returns
+in reverse order, and Enter and Space activate each action. Visible contrast
+uses the shared PNG sampler in Light and Dark at 1× and 2× for text, borders
+and focus rings in 26 captures per theme, language and scale: the rest state,
+plain hover without focus on the eight buttons, keyboard focus on each of the
+nine actions, and hover with focus on the eight buttons (Online support has no
+hover style). The real action popup, opened with `chrome.action.openPopup()`,
+must be 340 px wide and at most 600 px tall without scrolling, with the
+active-tab note on at most two lines.
 
-The behavior tests replace the tab, window and message APIs in a popup tab to
-record the calls of every action when the tab query finds no page, finds one
-or fails. They then click each action in the real popup with the real worker.
-Page actions open a new tab or focus the existing one. Cancel Override sets
-`oret` to 0. Reset rollover time clears the current rollover, and Discard
-remaining time uses up the period and clears both rollovers, of the
-time-limited group on the active tab. Both leave every group unchanged when no
-group blocks the active tab. Each action closes the popup, and Online support
-opens the fork repository. Except for that address, the recorded calls and the
-effects must equal those of the base popup at `e88ef65`. The run also fails
-on console errors and CSP violations in the popup, and on requests outside the
-extension, the loopback fixture and the support address.
+The behavior tests run in both English and Italian. They replace the tab, window
+and message APIs in a popup tab to record the calls of every action when the
+tab query finds no page, finds one or fails across forced Light, Automatic and
+forced Dark themes. They then click each action in the real popup with the real
+worker in both Automatic and forced Dark themes (verifying `data-theme="dark"`
+in the real popup before clicking). Before each effect seed, the fixture moves
+the test tab to a neutral `/free` page and waits for the worker to update it so
+ticks cannot race the seed, and if within 2 minutes of an hour or day period
+boundary it waits until after the boundary before seeding. Page actions open a
+new tab or focus the existing one. Cancel Override sets `oret` to 0. Reset
+rollover time clears the current rollover, and Discard remaining time uses up
+the period and clears both rollovers, of the time-limited group on the active
+tab. Both leave every group unchanged when no set is selected for the tab. In
+addition, the active-tab scenarios cover a time-period-only group (no time
+limit, where rollover is already zero and the engine zeroes it during normal
+counting, so the proof of Discard is the reduction of used time in the period
+alongside zeroed rollovers) and a count-allowed group on an allowed exception
+site (where Discard uses up the period and clears both rollovers while
+reloading the allowed site still loads the fixture page rather than
+`blocked.html`). Each action closes the popup, and Online support opens the
+fork repository. Except for that address, the recorded calls and the effects
+must equal those of the base popup at `e88ef65`. The run also fails on console
+errors and CSP violations in the popup, and on requests outside the extension,
+the loopback fixture and the support address.
 
-The effect checks of the two active-tab actions cover one time-limited group
-that matches the active tab and an active tab that no group matches. They do
-not cover several groups matching the active tab, a group limited only by time
-periods, or a page allowed after a delay. In those cases the engine's
-`secsLeftSet` in `background.js`, frozen by ADR 0002, chooses the group, and
-this check does not verify that choice.
+The active-tab effect checks still do not cover multiple groups matching the
+active tab simultaneously or a page temporarily allowed after a delay. In those
+cases the engine's `secsLeftSet` in `background.js`, frozen by ADR 0002, chooses
+the group, and this check does not verify that choice.
 
 `--self-test` checks that the assertions detect a missing ID, a lost
-translation binding, the discard action sending the reset message, the old
-support address, a low-contrast label, a transition and an entrance animation
-under reduced motion, a positive `tabindex`, a removed focus ring, a removed
-`aria-describedby`, a theme link, visible original branding, a popup wider
-than 340 px or taller than 600 px, and an inline-script CSP violation. Each
-expected detection must come from the result and the issue that the defect
-targets, not from another assertion that fails at the same time. Injected
+translation binding, the discard action sending the reset message (in Automatic
+and forced Dark, in Automatic for the time-period-only and count-allowed
+scenarios, and in the forced Light recordings),
+reloading the count-allowed site with the exception removed and the correct
+`discard-time` message redirecting to `blocked.html`, the old support address, a
+low-contrast label, a low-contrast `:hover:not(:focus-visible)` border caught
+only by plain hover, a transition and an entrance animation under reduced
+motion, a positive `tabindex`, a removed focus ring, Space activation blocked on
+`#discardTime` only in `data-theme="dark"` caught only by the forced Dark
+keyboard check, a removed `aria-describedby`, a theme link, visible original
+branding, a popup wider than 340 px or taller than 600 px, an active-tab note
+longer than two lines, and an inline-script
+CSP violation. Each expected detection must come from the result and the issue
+that the defect targets, not from another assertion that fails at the same time. Injected
 defects are not saved as state captures or contrast measurements, so both
 commands measure the same pairs of the real build. Both commands print a
 temporary folder with screenshots named `<lang>-<theme>-<scale>x.png`, the

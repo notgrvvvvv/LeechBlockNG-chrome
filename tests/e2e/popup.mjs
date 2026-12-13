@@ -287,6 +287,10 @@ async function applyState(page, id, state) {
 	await page.mouse.move(2, 2);
 	await page.evaluate(() => document.activeElement?.blur());
 	if (state.includes("focus")) await keyboardFocus(page, id);
+	else {
+		const focused = await page.locator(`#${id}`).evaluate(element => element === document.activeElement || element.matches(":focus-visible"));
+		if (focused) throw new Error(`Unexpected focus on #${id} in ${state}`);
+	}
 	if (state.includes("hover")) {
 		await page.locator(`#${id}`).hover();
 		if (!await page.locator(`#${id}`).evaluate(element => element.matches(":hover"))) throw new Error(`Hover missed #${id}`);
@@ -635,7 +639,7 @@ function visibleContrast(kind, pairs, coverage) {
 	return result(`visible ${kind} contrast`, issues, `minimum ${group[0]?.value?.toFixed(3) ?? "unavailable"}:1 over ${group.length} samples`);
 }
 
-async function pixelChecks(session, theme, { inject, states = ["focus", "hover-focus"] } = {}) {
+async function pixelChecks(session, theme, { inject, states = ["hover", "focus", "hover-focus"] } = {}) {
 	const { lang, scale } = session;
 	const page = await popupPage(session, { theme, system: theme === "light" ? "dark" : "light" });
 	try {
@@ -695,11 +699,12 @@ function focusState() {
 	};
 }
 
-async function keyboardChecks(session, { inject } = {}) {
-	const page = await popupPage(session, { mode: "record", query: "none" });
+async function keyboardChecks(session, { theme = "light", inject } = {}) {
+	const page = await popupPage(session, { theme, system: theme === "light" ? "dark" : "light", mode: "record", query: "none" });
 	try {
 		await fitViewport(page);
 		if (inject) await inject(page);
+		const appliedTheme = await page.evaluate(() => document.documentElement.dataset.theme ?? null);
 		const focus = await page.evaluate(literal => {
 			const probe = document.createElement("span");
 			probe.style.color = literal;
@@ -707,7 +712,7 @@ async function keyboardChecks(session, { inject } = {}) {
 			const color = getComputedStyle(probe).color;
 			probe.remove();
 			return color;
-		}, tokenContract("light").focus.literal);
+		}, tokenContract(theme).focus.literal);
 		const expectedOutline = `solid 3px ${focus} 2px`;
 		const visual = await page.evaluate(ids => ids.map(id => ({ id, box: document.getElementById(id)?.getBoundingClientRect() }))
 			.filter(item => item.box).sort((a, b) => a.box.top - b.box.top || a.box.left - b.box.left).map(item => item.id), ids);
@@ -720,6 +725,7 @@ async function keyboardChecks(session, { inject } = {}) {
 		const order = forward.slice(0, ids.length).map(state => state.id);
 		const results = [];
 		const orderIssues = [];
+		if (appliedTheme !== theme) orderIssues.push(`data-theme=${appliedTheme} ≠ ${theme}`);
 		if (JSON.stringify(order) !== JSON.stringify(ids)) orderIssues.push(`Tab ${order.join(" → ")}`);
 		if (JSON.stringify(visual) !== JSON.stringify(ids)) orderIssues.push(`visual ${visual.join(" → ")}`);
 		results.push(result("Tab order follows the visual order", orderIssues, order.join(" → ")));
@@ -801,8 +807,14 @@ async function openRealPopup(session) {
 }
 
 // Clicks a control in the real popup, which has no test instrumentation.
-async function clickInPopup(session, id) {
+async function clickInPopup(session, id, expectedTheme = null) {
 	const helper = await openRealPopup(session);
+	if (expectedTheme) {
+		await helper.waitForFunction(
+			theme => chrome.extension.getViews({ type: "popup" })[0]?.document.documentElement.dataset.theme === theme,
+			expectedTheme
+		);
+	}
 	await helper.evaluate(id => {
 		const [view] = chrome.extension.getViews({ type: "popup" });
 		const control = view.document.getElementById(id);
@@ -833,9 +845,11 @@ async function fitChecks(session, { inject } = {}) {
 					const box = element.getBoundingClientRect();
 					return box.width > 0 && (box.left < 0 || box.right > view.innerWidth + 0.5);
 				}).map(element => element.id || element.className || element.localName);
+				const note = view.document.getElementById("activeTabNote");
+				const noteLines = note ? Math.round(note.getBoundingClientRect().height / parseFloat(view.getComputedStyle(note).lineHeight)) : 0;
 				return {
 					inner: [view.innerWidth, view.innerHeight], scroll: [root.scrollWidth, root.scrollHeight], outside,
-					theme: root.dataset.theme,
+					theme: root.dataset.theme, noteLines,
 				};
 			});
 			if (JSON.stringify(size) === previous) break;
@@ -850,8 +864,9 @@ async function fitChecks(session, { inject } = {}) {
 		if (height > maxPopupHeight) issues.push(`height ${height} > ${maxPopupHeight}`);
 		if (size.outside.length) issues.push(`outside the popup: ${size.outside.join(", ")}`);
 		if (size.theme !== "dark") issues.push(`stored Dark theme not applied: ${size.theme}`);
+		if (!(size.noteLines >= 1 && size.noteLines <= 2)) issues.push(`active-tab note on ${size.noteLines} lines, expected 1 or 2`);
 		return [result(`real popup fits ${popupWidth} × ≤${maxPopupHeight} without scrolling`, issues,
-			`viewport ${width} × ${height}, content ${scrollWidth} × ${scrollHeight}`)];
+			`viewport ${width} × ${height}, content ${scrollWidth} × ${scrollHeight}, note ${size.noteLines} lines`)];
 	} finally {
 		if (await popupOpen(helper)) await helper.evaluate(() => chrome.extension.getViews({ type: "popup" })[0].close());
 	}
@@ -859,10 +874,15 @@ async function fitChecks(session, { inject } = {}) {
 
 // ---------------------------------------------------------------- behavior
 
-async function recordCalls(session) {
+async function recordCalls(session, theme = "light") {
 	const calls = {};
 	for (const query of ["none", "existing", "error"]) {
-		const page = await popupPage(session, { mode: "record", query });
+		const page = await popupPage(session, {
+			theme: theme || "auto",
+			system: theme === "dark" ? "light" : "dark",
+			mode: "record",
+			query,
+		});
 		calls[query] = {};
 		try {
 			for (const action of actions) {
@@ -881,34 +901,69 @@ async function recordCalls(session) {
 	return calls;
 }
 
-async function seedEffects(session) {
-	const seeded = await session.worker.evaluate(async () => {
+async function waitSafePeriod(session) {
+	// Avoid crossing a 1h or 24h accounting boundary between seedEffects and clickInPopup.
+	const waitMs = await session.worker.evaluate(() => {
+		const now = Math.floor(Date.now() / 1000);
+		const hourRemaining = 3600 - (now % 3600);
+		const dayRemaining = getTimePeriodStart(now, 86400, 0) + 86400 - now;
+		const minRemaining = Math.min(hourRemaining, dayRemaining);
+		return minRemaining <= 120 ? (minRemaining + 1) * 1000 : 0;
+	});
+	if (waitMs > 0) await new Promise(resolve => setTimeout(resolve, waitMs));
+}
+
+async function seedEffects(session, { theme = "", oretOffset = 3600, allowCountException = true } = {}) {
+	await waitSafePeriod(session);
+	const seeded = await session.worker.evaluate(async ({ theme, oretOffset, allowCountException }) => {
 		const now = Math.floor(Date.now() / 1000);
 		const period = 86400;
 		const start = getTimePeriodStart(now, period, 0);
+		// When limitPeriod is empty, background.js resolves periodStart using the default 3600s period.
+		const hourStart = getTimePeriodStart(now, 3600, 0);
 		const allDays = [true, true, true, true, true, true, true];
-		const group = (set, sites, limit, used, rollover, next) => {
+		// Pick a future 30-minute window so the time-period-only set never blocks during the test.
+		const nowDate = new Date(now * 1000);
+		const mins = nowDate.getHours() * 60 + nowDate.getMinutes();
+		const startMins = mins < 1300 ? mins + 60 : 60;
+		const hhmm = m => String(Math.floor(m / 60)).padStart(2, "0") + String(m % 60).padStart(2, "0");
+		const futureTimes = `${hhmm(startMins)}-${hhmm(startMins + 30)}`;
+		const countAllowedSites = allowCountException
+			? "127.0.0.1*/allowed-count\n+127.0.0.1*/allowed-count/ok"
+			: "127.0.0.1*/allowed-count";
+		const group = (set, sites, { times = "", limit = "", limitPeriod = "", rollover = false, countAllowed = false,
+			periodStart = start, used = 0, rNow = 0, rNext = 0, rAt = 0 } = {}) => {
 			const regexps = getRegExpSites(sites, false);
 			return {
 				[`setName${set}`]: `Fixture ${set}`, [`sites${set}`]: sites, [`blockRE${set}`]: regexps.block,
 				[`allowRE${set}`]: regexps.allow, [`referRE${set}`]: regexps.refer, [`keywordRE${set}`]: regexps.keyword,
-				[`times${set}`]: "", [`limitMins${set}`]: limit, [`limitPeriod${set}`]: String(period), [`days${set}`]: allDays,
-				[`rollover${set}`]: true,
+				[`times${set}`]: times, [`limitMins${set}`]: limit, [`limitPeriod${set}`]: limitPeriod, [`days${set}`]: allDays,
+				[`rollover${set}`]: rollover, [`countAllowed${set}`]: countAllowed,
 				// Start time, total, period start, used in period, lockdown end,
 				// rollover for this and the next period, next rollover period, minimum block end.
-				[`timedata${set}`]: [now - 600, used, start, used, 0, rollover, next, start + period, 0],
+				[`timedata${set}`]: [now - 600, used, periodStart, used, 0, rNow, rNext, rAt, 0],
 			};
 		};
 		const options = {
-			numSets: "2", sync: false, autoExportSync: false, theme: "", oret: now + 3600,
-			...group(1, "127.0.0.1*/limited", "10", 120, 300, 480),
-			...group(2, "unmatched.invalid", "5", 60, 200, 240),
+			numSets: "4", sync: false, autoExportSync: false, theme, oret: oretOffset ? now + oretOffset : 0,
+			...group(1, "127.0.0.1*/limited", { limit: "10", limitPeriod: String(period), rollover: true, used: 120, rNow: 300, rNext: 480, rAt: start + period }),
+			...group(2, "unmatched.invalid", { limit: "5", limitPeriod: String(period), rollover: true, used: 60, rNow: 200, rNext: 240, rAt: start + period }),
+			...group(3, "127.0.0.1*/period-only", { times: futureTimes, periodStart: hourStart, used: 120, rAt: hourStart }),
+			...group(4, countAllowedSites, {
+				limit: "10", limitPeriod: String(period), rollover: true, countAllowed: true, used: 120, rNow: 300, rNext: 480, rAt: start + period,
+			}),
 		};
+		// Keep the periodic saveTimeData() from overwriting the seed with stale in-memory timedata.
+		gSaveSecsCount = 0;
+		for (let set = 1; set <= gNumSets; set++) {
+			if (gOptions[`timedata${set}`]) gSavedTimeData[set] = gOptions[`timedata${set}`].toString();
+		}
 		await chrome.storage.local.clear();
 		await chrome.storage.local.set(options);
+		gGotOptions = false;
 		retrieveOptions(false);
 		return options;
-	});
+	}, { theme, oretOffset, allowCountException });
 	await waitWorker(session, seeded => gGotOptions && Object.keys(seeded).every(key =>
 		JSON.stringify(gOptions[key]) === JSON.stringify(seeded[key])), seeded);
 	return seeded;
@@ -939,15 +994,15 @@ async function activate(session, tabId) {
 
 async function engineState(session) {
 	return session.worker.evaluate(async () => ({
-		t1: [...gOptions.timedata1], t2: [...gOptions.timedata2], oret: gOptions.oret,
-		storedOret: (await chrome.storage.local.get("oret")).oret, messages: self.popupMessages.length,
+		t1: [...gOptions.timedata1], t2: [...gOptions.timedata2], t3: [...gOptions.timedata3], t4: [...gOptions.timedata4],
+		oret: gOptions.oret, storedOret: (await chrome.storage.local.get("oret")).oret, messages: self.popupMessages.length,
 	}));
 }
 
 // Clicks an action in the real popup and waits for the worker to handle its message.
-async function messageStep(session, id) {
+async function messageStep(session, id, expectedTheme = null) {
 	const before = await engineState(session);
-	const closed = await clickInPopup(session, id);
+	const closed = await clickInPopup(session, id, expectedTheme);
 	const received = await waitWorker(session, count => self.popupMessages.length > count, before.messages, 3000).catch(() => false);
 	await new Promise(resolve => setTimeout(resolve, 100));
 	const after = await engineState(session);
@@ -956,9 +1011,13 @@ async function messageStep(session, id) {
 }
 
 const same = (a, b, indexes) => indexes.every(index => a[index] === b[index]);
+const othersEqual = (before, after, exclude) => [1, 2, 3, 4]
+	.filter(set => set !== exclude)
+	.every(set => JSON.stringify(before[`t${set}`]) === JSON.stringify(after[`t${set}`]));
 
-async function realEffects(session) {
+async function realEffects(session, { theme = "", verifyTheme = false, allowCountException = true } = {}) {
 	const { worker, context } = session;
+	const expectedTheme = verifyTheme && theme ? theme : null;
 	await worker.evaluate(() => {
 		self.popupMessages = [];
 		if (!self.popupProbe) {
@@ -971,95 +1030,153 @@ async function realEffects(session) {
 		}
 	});
 	const effects = {};
-	await seedEffects(session);
+	await seedEffects(session, { theme, allowCountException });
 	await helperPage(session);
+	const freeUrl = `${fixture}/free`;
 	const fixturePage = await context.newPage();
-	await fixturePage.goto(`${fixture}/limited`);
-	const tabId = await worker.evaluate(async url => (await chrome.tabs.query({ url }))[0].id, `${fixture}/limited`);
-	const limited = async () => {
-		await seedEffects(session);
-		await worker.evaluate(({ id, url }) => chrome.tabs.update(id, { url }), { id: tabId, url: `${fixture}/limited` });
-		await activate(session, tabId);
-		await waitWorker(session, id => gTabs[id]?.secsLeftSet === 1, tabId);
-	};
-	const free = async () => {
-		await seedEffects(session);
-		await worker.evaluate(({ id, url }) => chrome.tabs.update(id, { url }), { id: tabId, url: `${fixture}/free` });
-		await waitWorker(session, ({ id, url }) => gTabs[id]?.url === url || gTabs[id]?.secsLeftSet === 0, { id: tabId, url: `${fixture}/free` });
-		await activate(session, tabId);
-		await waitWorker(session, id => gTabs[id]?.secsLeftSet === 0, tabId);
-	};
-	const stable = [0, 2, 4, 7, 8];
-	const counters = (before, after) => after[1] >= before[1] && after[1] - before[1] <= 5 && after[3] >= before[3];
-
-	await limited();
-	let step = await messageStep(session, "resetRollover");
-	effects.resetRollover = {
-		closed: step.closed, messages: step.types, precondition: step.before.t1[5] === 300,
-		rollover: step.after.t1[5], unchangedFields: same(step.before.t1, step.after.t1, stable) && counters(step.before.t1, step.after.t1),
-		nextRollover: step.after.t1[6] === step.before.t1[6] || step.after.t1[6] === Math.max(0, 600 - step.after.t1[3]),
-		otherGroupUnchanged: JSON.stringify(step.before.t2) === JSON.stringify(step.after.t2),
-	};
-	await limited();
-	step = await messageStep(session, "discardTime");
-	effects.discardTime = {
-		closed: step.closed, messages: step.types, precondition: step.before.t1[3] < 600 && step.before.t1[5] > 0 && step.before.t1[6] > 0,
-		usedReachesLimit: step.after.t1[3] >= 600 && step.after.t1[3] <= 605, rollover: step.after.t1[5], nextRollover: step.after.t1[6],
-		unchangedFields: same(step.before.t1, step.after.t1, stable),
-		otherGroupUnchanged: JSON.stringify(step.before.t2) === JSON.stringify(step.after.t2),
-	};
-	for (const id of ["resetRollover", "discardTime"]) {
-		await free();
-		step = await messageStep(session, id);
-		effects[`${id}WithoutGroup`] = {
-			closed: step.closed, messages: step.types,
-			unchanged: JSON.stringify([step.before.t1, step.before.t2]) === JSON.stringify([step.after.t1, step.after.t2]),
+	try {
+		await fixturePage.goto(freeUrl);
+		const tabId = await worker.evaluate(async url => (await chrome.tabs.query({ url }))[0].id, freeUrl);
+		await waitWorker(session, ({ id, url }) => gTabs[id]?.url === url && gTabs[id]?.secsLeftSet === 0 && gTabs[id]?.loaded,
+			{ id: tabId, url: freeUrl });
+		const visit = async (url, expectedSet, seedOptions = {}) => {
+			// Move off any matched URL and wait for the worker before seeding so ticks cannot mutate timedata mid-seed.
+			if (await worker.evaluate(({ id, url }) => gTabs[id]?.url !== url || gTabs[id]?.secsLeftSet !== 0, { id: tabId, url: freeUrl })) {
+				await worker.evaluate(({ id, url }) => chrome.tabs.update(id, { url }), { id: tabId, url: freeUrl });
+				await waitWorker(session, ({ id, url }) => gTabs[id]?.url === url && gTabs[id]?.secsLeftSet === 0 && gTabs[id]?.loaded,
+					{ id: tabId, url: freeUrl });
+			}
+			await seedEffects(session, { theme, allowCountException, ...seedOptions });
+			if (url !== freeUrl) {
+				await worker.evaluate(({ id, url }) => chrome.tabs.update(id, { url }), { id: tabId, url });
+				await waitWorker(session, ({ id, url }) => gTabs[id]?.url === url && gTabs[id]?.loaded, { id: tabId, url });
+			}
+			await activate(session, tabId);
+			await waitWorker(session, ({ id, expectedSet }) => gTabs[id]?.secsLeftSet === expectedSet, { id: tabId, expectedSet });
 		};
-	}
-	await limited();
-	step = await messageStep(session, "cancelOverride");
-	effects.cancelOverride = {
-		closed: step.closed, messages: step.types, precondition: step.before.oret > Date.now() / 1000,
-		oret: step.after.oret, stored: await waitWorker(session, async () => (await chrome.storage.local.get("oret")).oret === 0, null, 3000)
-			.catch(() => false),
-	};
-	for (const action of actions.filter(action => action.page)) {
-		const url = `${session.origin}/${action.page}`;
-		const outcome = {};
+		const limited = () => visit(`${fixture}/limited`, 1);
+		const free = () => visit(freeUrl, 0);
+		const periodOnly = () => visit(`${fixture}/period-only`, 3, { oretOffset: 0 });
+		const countAllowed = () => visit(`${fixture}/allowed-count/ok`, 4, { oretOffset: 0 });
+		const stable = [0, 2, 4, 7, 8];
+		const counters = (before, after) => after[1] >= before[1] && after[1] - before[1] <= 5 && after[3] >= before[3];
+
+		await limited();
+		let step = await messageStep(session, "resetRollover", expectedTheme);
+		effects.resetRollover = {
+			closed: step.closed, messages: step.types, precondition: step.before.t1[5] === 300,
+			rollover: step.after.t1[5], unchangedFields: same(step.before.t1, step.after.t1, stable) && counters(step.before.t1, step.after.t1),
+			nextRollover: step.after.t1[6] === step.before.t1[6] || step.after.t1[6] === Math.max(0, 600 - step.after.t1[3]),
+			otherGroupUnchanged: othersEqual(step.before, step.after, 1),
+		};
+		await limited();
+		step = await messageStep(session, "discardTime", expectedTheme);
+		effects.discardTime = {
+			closed: step.closed, messages: step.types, precondition: step.before.t1[3] < 600 && step.before.t1[5] > 0 && step.before.t1[6] > 0,
+			usedReachesLimit: step.after.t1[3] >= 600 && step.after.t1[3] <= 605, rollover: step.after.t1[5], nextRollover: step.after.t1[6],
+			unchangedFields: same(step.before.t1, step.after.t1, stable),
+			otherGroupUnchanged: othersEqual(step.before, step.after, 1),
+		};
+		for (const id of ["resetRollover", "discardTime"]) {
+			await free();
+			step = await messageStep(session, id, expectedTheme);
+			effects[`${id}WithoutGroup`] = {
+				closed: step.closed, messages: step.types,
+				unchanged: othersEqual(step.before, step.after, 0),
+			};
+		}
+		await periodOnly();
+		step = await messageStep(session, "resetRollover", expectedTheme);
+		effects.periodOnlyReset = {
+			closed: step.closed, messages: step.types, precondition: step.before.t3[3] >= 120,
+			rollover: step.after.t3[5], usedPreserved: step.after.t3[3] >= step.before.t3[3],
+			unchangedFields: same(step.before.t3, step.after.t3, stable) && counters(step.before.t3, step.after.t3),
+			otherGroupUnchanged: othersEqual(step.before, step.after, 3),
+		};
+		await periodOnly();
+		step = await messageStep(session, "discardTime", expectedTheme);
+		effects.periodOnlyDiscard = {
+			closed: step.closed, messages: step.types, precondition: step.before.t3[3] >= 120,
+			usedZeroed: step.after.t3[3] >= 0 && step.after.t3[3] <= 5, rollover: step.after.t3[5], nextRollover: step.after.t3[6],
+			unchangedFields: same(step.before.t3, step.after.t3, stable) && step.after.t3[1] >= step.before.t3[1],
+			otherGroupUnchanged: othersEqual(step.before, step.after, 3),
+		};
+		await countAllowed();
+		step = await messageStep(session, "resetRollover", expectedTheme);
+		effects.countAllowedReset = {
+			closed: step.closed, messages: step.types, precondition: step.before.t4[5] === 300,
+			rollover: step.after.t4[5], unchangedFields: same(step.before.t4, step.after.t4, stable) && counters(step.before.t4, step.after.t4),
+			nextRollover: step.after.t4[6] === step.before.t4[6] || step.after.t4[6] === Math.max(0, 600 - step.after.t4[3]),
+			otherGroupUnchanged: othersEqual(step.before, step.after, 4),
+		};
+		await countAllowed();
+		step = await messageStep(session, "discardTime", expectedTheme);
+		const limitConsumed = step.after.t4[3] >= 600 && step.after.t4[3] <= 605;
+		await fixturePage.reload({ waitUntil: "load" }).catch(() => {});
+		await fixturePage.waitForLoadState("load").catch(() => {});
+		await waitWorker(session, async id => (await chrome.tabs.get(id)).status === "complete", tabId);
+		await new Promise(resolve => setTimeout(resolve, 300));
+		const allowedURL = await worker.evaluate(async id => {
+			const tab = await chrome.tabs.get(id);
+			return tab.pendingUrl || tab.url;
+		}, tabId);
+		const pageURL = fixturePage.url();
+		const fixtureLoaded = await fixturePage.evaluate(
+			() => document.body?.textContent?.includes("Fixture /allowed-count/ok") ?? false
+		).catch(() => false);
+		effects.countAllowedDiscard = {
+			closed: step.closed, messages: step.types, precondition: step.before.t4[3] < 600 && step.before.t4[5] > 0 && step.before.t4[6] > 0,
+			usedReachesLimit: limitConsumed, rollover: step.after.t4[5], nextRollover: step.after.t4[6],
+			unchangedFields: same(step.before.t4, step.after.t4, stable),
+			otherGroupUnchanged: othersEqual(step.before, step.after, 4),
+			siteAccessible: limitConsumed && allowedURL === `${fixture}/allowed-count/ok`
+				&& pageURL === `${fixture}/allowed-count/ok` && fixtureLoaded,
+		};
+		await limited();
+		step = await messageStep(session, "cancelOverride", expectedTheme);
+		effects.cancelOverride = {
+			closed: step.closed, messages: step.types, precondition: step.before.oret > Date.now() / 1000,
+			oret: step.after.oret, stored: await waitWorker(session, async () => (await chrome.storage.local.get("oret")).oret === 0, null, 3000)
+				.catch(() => false),
+		};
+		for (const action of actions.filter(action => action.page)) {
+			const url = `${session.origin}/${action.page}`;
+			const outcome = {};
+			await activate(session, tabId);
+			outcome.closed = await clickInPopup(session, action.id, expectedTheme);
+			outcome.opened = await waitWorker(session, async url => {
+				const tabs = (await chrome.tabs.query({})).filter(tab => (tab.pendingUrl || tab.url) === url);
+				return tabs.length === 1 && tabs[0].active;
+			}, url, 5000).catch(() => false);
+			await worker.evaluate(async url => {
+				const tabs = (await chrome.tabs.query({})).filter(tab => (tab.pendingUrl || tab.url) === url);
+				await chrome.tabs.remove(tabs.map(tab => tab.id));
+			}, url);
+			const existing = await worker.evaluate(async url => (await chrome.tabs.create({ url, active: false })).id, url);
+			await activate(session, tabId);
+			const focusedBefore = (await tabsAt(session, url)).map(tab => tab.active);
+			outcome.closedWithExisting = await clickInPopup(session, action.id, expectedTheme);
+			outcome.focusedExisting = focusedBefore.join() === "false" && await waitWorker(session, ({ url, existing }) => chrome.tabs.query({})
+				.then(tabs => tabs.filter(tab => (tab.pendingUrl || tab.url) === url))
+				.then(tabs => tabs.length === 1 && tabs[0].id === existing && tabs[0].active), { url, existing }, 5000).catch(() => false);
+			await worker.evaluate(id => chrome.tabs.remove(id), existing);
+			effects[action.id] = outcome;
+		}
 		await activate(session, tabId);
-		outcome.closed = await clickInPopup(session, action.id);
-		outcome.opened = await waitWorker(session, async url => {
-			const tabs = (await chrome.tabs.query({})).filter(tab => (tab.pendingUrl || tab.url) === url);
-			return tabs.length === 1 && tabs[0].active;
-		}, url, 5000).catch(() => false);
-		await worker.evaluate(async url => {
-			const tabs = (await chrome.tabs.query({})).filter(tab => (tab.pendingUrl || tab.url) === url);
-			await chrome.tabs.remove(tabs.map(tab => tab.id));
-		}, url);
-		const existing = await worker.evaluate(async url => (await chrome.tabs.create({ url, active: false })).id, url);
-		await activate(session, tabId);
-		const focusedBefore = (await tabsAt(session, url)).map(tab => tab.active);
-		outcome.closedWithExisting = await clickInPopup(session, action.id);
-		outcome.focusedExisting = focusedBefore.join() === "false" && await waitWorker(session, ({ url, existing }) => chrome.tabs.query({})
-			.then(tabs => tabs.filter(tab => (tab.pendingUrl || tab.url) === url))
-			.then(tabs => tabs.length === 1 && tabs[0].id === existing && tabs[0].active), { url, existing }, 5000).catch(() => false);
-		await worker.evaluate(id => chrome.tabs.remove(id), existing);
-		effects[action.id] = outcome;
+		const before = await worker.evaluate(async () => (await chrome.tabs.query({})).map(tab => tab.id));
+		const closed = await clickInPopup(session, "onlineSupport", expectedTheme);
+		await waitWorker(session, before => chrome.tabs.query({}).then(tabs => tabs.some(tab => !before.includes(tab.id))), before, 5000)
+			.catch(() => false);
+		const opened = await worker.evaluate(async before => (await chrome.tabs.query({}))
+			.filter(tab => !before.includes(tab.id)).map(tab => tab.pendingUrl || tab.url), before);
+		effects.onlineSupport = { closed, opened };
+	} finally {
+		await fixturePage.close().catch(() => {});
 	}
-	await activate(session, tabId);
-	const before = await worker.evaluate(async () => (await chrome.tabs.query({})).map(tab => tab.id));
-	const closed = await clickInPopup(session, "onlineSupport");
-	await waitWorker(session, before => chrome.tabs.query({}).then(tabs => tabs.some(tab => !before.includes(tab.id))), before, 5000)
-		.catch(() => false);
-	const opened = await worker.evaluate(async before => (await chrome.tabs.query({}))
-		.filter(tab => !before.includes(tab.id)).map(tab => tab.pendingUrl || tab.url), before);
-	effects.onlineSupport = { closed, opened };
-	await fixturePage.close();
 	return effects;
 }
 
-function behaviorChecks(label, session, calls, effects, support) {
-	const results = [];
+function callChecks(label, session, calls, support) {
 	const callIssues = [];
 	for (const branch of Object.keys(calls)) {
 		for (const action of actions) {
@@ -1067,8 +1184,12 @@ function behaviorChecks(label, session, calls, effects, support) {
 			if (calls[branch][action.id] !== expected) callIssues.push(`${branch} #${action.id}: ${calls[branch][action.id]}`);
 		}
 	}
-	results.push(result(`${label}: API calls of every action (new, existing and failed tab query)`, callIssues,
-		`${Object.keys(calls).length * actions.length} recordings`));
+	return result(`${label}: API calls of every action (new, existing and failed tab query)`, callIssues,
+		`${Object.keys(calls).length * actions.length} recordings`);
+}
+
+function behaviorChecks(label, session, calls, effects, support) {
+	const results = [callChecks(label, session, calls, support)];
 	const effectIssues = [];
 	const expect = (name, condition, detail) => {
 		if (!condition) effectIssues.push(`${name}: ${JSON.stringify(detail)}`);
@@ -1085,6 +1206,20 @@ function behaviorChecks(label, session, calls, effects, support) {
 		expect(`${id} without a time-limited group`, effect.closed && JSON.stringify(effect.messages) === JSON.stringify([type])
 			&& effect.unchanged, effect);
 	}
+	const periodReset = effects.periodOnlyReset;
+	expect("periodOnlyReset", message("periodOnlyReset", "reset-rollover") && periodReset.precondition && periodReset.rollover === 0
+		&& periodReset.usedPreserved && periodReset.unchangedFields && periodReset.otherGroupUnchanged, periodReset);
+	const periodDiscard = effects.periodOnlyDiscard;
+	expect("periodOnlyDiscard", message("periodOnlyDiscard", "discard-time") && periodDiscard.precondition && periodDiscard.usedZeroed
+		&& periodDiscard.rollover === 0 && periodDiscard.nextRollover === 0 && periodDiscard.unchangedFields
+		&& periodDiscard.otherGroupUnchanged, periodDiscard);
+	const allowedReset = effects.countAllowedReset;
+	expect("countAllowedReset", message("countAllowedReset", "reset-rollover") && allowedReset.precondition && allowedReset.rollover === 0
+		&& allowedReset.unchangedFields && allowedReset.nextRollover && allowedReset.otherGroupUnchanged, allowedReset);
+	const allowedDiscard = effects.countAllowedDiscard;
+	expect("countAllowedDiscard", message("countAllowedDiscard", "discard-time") && allowedDiscard.precondition
+		&& allowedDiscard.usedReachesLimit && allowedDiscard.rollover === 0 && allowedDiscard.nextRollover === 0
+		&& allowedDiscard.unchangedFields && allowedDiscard.otherGroupUnchanged && allowedDiscard.siteAccessible, allowedDiscard);
 	const cancel = effects.cancelOverride;
 	expect("cancelOverride", message("cancelOverride", "override") && cancel.precondition && cancel.oret === 0 && cancel.stored, cancel);
 	for (const action of actions.filter(action => action.page)) {
@@ -1109,6 +1244,8 @@ function differentialChecks(current, base) {
 			}
 		}
 	}
+	const results = [result(`API calls equal the base ${baseCommit.slice(0, 7)} popup`, callIssues, "eight actions × three tab query outcomes")];
+	if (!current.effects) return results;
 	const effectIssues = [];
 	for (const key of Object.keys(base.effects)) {
 		if (key === "onlineSupport") continue;
@@ -1116,15 +1253,13 @@ function differentialChecks(current, base) {
 		const right = JSON.stringify(base.effects[key]);
 		if (left !== right) effectIssues.push(`${key}: ${left} ≠ base ${right}`);
 	}
-	return [
-		result(`API calls equal the base ${baseCommit.slice(0, 7)} popup`, callIssues, "eight actions × three tab query outcomes"),
-		result(`real-popup effects equal the base ${baseCommit.slice(0, 7)} popup`, effectIssues),
-	];
+	results.push(result(`real-popup effects equal the base ${baseCommit.slice(0, 7)} popup`, effectIssues));
+	return results;
 }
 
-async function behavior(session, label) {
-	const calls = await recordCalls(session);
-	const effects = await realEffects(session);
+async function behavior(session, label, { theme = "", recordTheme = theme || "auto", verifyTheme = false } = {}) {
+	const calls = await recordCalls(session, recordTheme);
+	const effects = await realEffects(session, { theme, verifyTheme });
 	fs.writeFileSync(join(out, `behavior-${label}.json`), JSON.stringify({ calls, effects }, null, 2));
 	return { calls, effects, results: behaviorChecks(label, session, calls, effects, session.support) };
 }
@@ -1134,7 +1269,7 @@ async function behavior(session, label) {
 async function runCurrent(extension, lang, scale) {
 	const session = await launch(extension, { name: `current-${lang}-${scale}x`, lang, scale });
 	const scope = `${lang}/${scale}x`;
-	let behaviorResult = null;
+	const behaviors = [];
 	try {
 		if (scale === 1) {
 			for (const item of await attempt("structure", () => structureChecks(session))) report(scope, item);
@@ -1143,12 +1278,26 @@ async function runCurrent(extension, lang, scale) {
 				for (const item of await attempt("styles", () => styleChecks(session, scenario))) report(`${scope}/${name}`, item);
 			}
 			for (const item of await attempt("motion", () => motionChecks(session))) report(scope, item);
-			for (const item of await attempt("keyboard", () => keyboardChecks(session))) report(scope, item);
+			for (const theme of ["light", "dark"]) {
+				for (const item of await attempt("keyboard", () => keyboardChecks(session, { theme }))) report(`${scope}/${theme}`, item);
+			}
 			for (const item of await attempt("fit", () => fitChecks(session))) report(scope, item);
-			if (lang === "en") {
-				behaviorResult = await behavior(session, "current").catch(error => ({ error }));
-				if (behaviorResult.error) report(scope, result("behavior", [String(behaviorResult.error.stack)]));
-				else for (const item of behaviorResult.results) report(scope, item);
+			try {
+				const lightCalls = await recordCalls(session, "light");
+				fs.writeFileSync(join(out, `calls-${lang}-light.json`), JSON.stringify(lightCalls, null, 2));
+				report(`${scope}/light`, callChecks(`${lang}-light`, session, lightCalls, session.support));
+				behaviors.push({ label: `${lang}/light`, outcome: { calls: lightCalls, effects: null } });
+			} catch (error) {
+				report(`${scope}/light`, result("API calls", [String(error?.stack ?? error)]));
+			}
+			for (const theme of ["", "dark"]) {
+				const modeLabel = theme || "auto";
+				const outcome = await behavior(session, `${lang}-${modeLabel}`, { theme, verifyTheme: Boolean(theme) }).catch(error => ({ error }));
+				if (outcome.error) report(`${scope}/${modeLabel}`, result("behavior", [String(outcome.error.stack)]));
+				else {
+					for (const item of outcome.results) report(`${scope}/${modeLabel}`, item);
+					behaviors.push({ label: `${lang}/${modeLabel}`, outcome });
+				}
 			}
 		}
 		for (const theme of ["light", "dark"]) {
@@ -1158,14 +1307,14 @@ async function runCurrent(extension, lang, scale) {
 	} finally {
 		await session.context.close();
 	}
-	return behaviorResult;
+	return behaviors;
 }
 
 async function runBase() {
 	const extension = extractCommit(baseCommit, "base");
 	const session = await launch(extension, { name: "base", support: baseSupport });
 	try {
-		const base = await behavior(session, "base");
+		const base = await behavior(session, "base", { recordTheme: "light" });
 		for (const item of base.results) report(`base ${baseCommit.slice(0, 7)}`, item);
 		return base;
 	} finally {
@@ -1211,9 +1360,21 @@ async function negativeControls(current) {
 		// "discardTime: " is the main assertion, not "discardTime without a time-limited group".
 		detect("wrong message payload in the real popup", mutant.results,
 			/effects in the real popup.*discardTime: [^|]*"messages":\["reset-rollover"\]/);
+		detect("wrong message payload in time-period-only scenario", mutant.results,
+			/effects in the real popup.*periodOnlyDiscard: [^|]*"messages":\["reset-rollover"\]/);
+		detect("wrong message payload in count-allowed scenario", mutant.results,
+			/effects in the real popup.*countAllowedDiscard: [^|]*"messages":\["reset-rollover"\]/);
 		detect("wrong payload against the base popup", differentialChecks(mutant, current), /API calls equal the base.*#discardTime/);
+		detect("wrong message payload in forced Light recordings",
+			[callChecks("mutant-light", session, await recordCalls(session, "light"), session.support)],
+			/none #discardTime: [^|]*reset-rollover/);
 		detect("old support address", mutant.results, /API calls of every action.*#onlineSupport: [^|]*proginosko/);
 		detect("old support address in the real popup", mutant.results,
+			/effects in the real popup.*onlineSupport: [^|]*proginosko/);
+		const mutantDark = await behavior(session, "mutant-dark", { theme: "dark", verifyTheme: true });
+		detect("wrong message payload in forced Dark real popup", mutantDark.results,
+			/effects in the real popup.*discardTime: [^|]*"messages":\["reset-rollover"\]/);
+		detect("old support address in forced Dark real popup", mutantDark.results,
 			/effects in the real popup.*onlineSupport: [^|]*proginosko/);
 	} finally {
 		await session.context.close();
@@ -1221,10 +1382,28 @@ async function negativeControls(current) {
 	// Rendering and keyboard defects injected into the correct build.
 	session = await launch(copyWorkingTree("self-test"), { name: "self-test" });
 	try {
+		const noExceptionEffects = await realEffects(session, { allowCountException: false });
+		const noExceptionResults = behaviorChecks("no-exception", session, current.calls, noExceptionEffects, session.support);
+		detect("blocked allowed-exception site detected on reload", noExceptionResults,
+			/effects in the real popup.*countAllowedDiscard: [^|]*"messages":\["discard-time"\][^|]*"usedReachesLimit":true[^|]*"siteAccessible":false/);
 		const css = rule => async page => addStyle(page, rule);
 		detect("low-contrast label", await attempt("pixels", () => pixelChecks(session, "light", {
 			inject: css("html.lb-ui #lockdown { color: #d4d4d4 !important; }"), states: [],
 		})), /visible text contrast.*#lockdown text\/surface 1\./);
+		const hoverOnlyMutant = css("html.lb-ui #lockdown:hover:not(:focus-visible) { border-color: #d4d4d4 !important; }");
+		const hoverMissed = await attempt("pixels", () => pixelChecks(session, "light", {
+			inject: hoverOnlyMutant, states: ["focus", "hover-focus"],
+		}));
+		report("self-test", result("plain hover mutation is invisible to focus and hover-focus",
+			hoverMissed.filter(item => !item.passed).map(item => `${item.name}: ${item.detail}`)));
+		const hoverCaught = await attempt("pixels", () => pixelChecks(session, "light", {
+			inject: hoverOnlyMutant, states: ["hover", "focus", "hover-focus"],
+		}));
+		const hoverBorderFail = hoverCaught.find(item => item.name === "visible border contrast" && !item.passed);
+		const hoverOnlyFail = Boolean(hoverBorderFail && !/lockdown-(focus|hover-focus)/.test(hoverBorderFail.detail));
+		detect("low-contrast plain hover border",
+			hoverOnlyFail ? hoverCaught : [result("visible border contrast", ["plain hover did not isolate the failure"])],
+			/visible border contrast.*lockdown-hover #lockdown text-muted\//);
 		detect("transition under reduced motion", await attempt("motion", () => motionChecks(session, {
 			inject: css("html.lb-ui #stats { transition: color 300ms !important; }"),
 		})), /stats transitionDuration=0\.3s/);
@@ -1240,6 +1419,21 @@ async function negativeControls(current) {
 		detect("missing focus ring on pixels", await attempt("pixels", () => pixelChecks(session, "light", {
 			inject: noRing, states: ["focus"],
 		})), /visible focus contrast.*focus\/surface-raised 1\./);
+		const spaceDarkOnly = page => page.evaluate(() => {
+			document.addEventListener("keydown", event => {
+				if (document.documentElement.dataset.theme === "dark"
+						&& event.target?.id === "discardTime"
+						&& (event.key === " " || event.code === "Space")) {
+					event.preventDefault();
+				}
+			}, true);
+		});
+		const spaceLightOnly = await attempt("keyboard", () => keyboardChecks(session, { theme: "light", inject: spaceDarkOnly }));
+		report("self-test", result("dark-only Space mutation leaves Light keyboard check passing",
+			spaceLightOnly.filter(item => !item.passed).map(item => `${item.name}: ${item.detail}`)));
+		detect("Space activation blocked in forced Dark theme",
+			await attempt("keyboard", () => keyboardChecks(session, { theme: "dark", inject: spaceDarkOnly })),
+			/Enter and Space activate every action.*#discardTime Space:/);
 		detect("description not associated", await attempt("structure", () => structureChecks(session, {
 			inject: page => page.evaluate(() => document.getElementById("discardTime").removeAttribute("aria-describedby")),
 		})), /explanatory line.*#discardTime aria-describedby=null/);
@@ -1261,6 +1455,12 @@ async function negativeControls(current) {
 		detect("popup taller than 600px", await attempt("fit", () => fitChecks(session, {
 			inject: () => { chrome.extension.getViews({ type: "popup" })[0].document.querySelector("main").style.paddingBottom = "200px"; },
 		})), /real popup fits.*vertical scroll/);
+		detect("active-tab note longer than two lines", await attempt("fit", () => fitChecks(session, {
+			inject: () => {
+				chrome.extension.getViews({ type: "popup" })[0].document.getElementById("activeTabNote")
+					.append(" One more line.");
+			},
+		})), /real popup fits.*active-tab note on [3-9] lines/);
 		const page = await popupPage(session);
 		const before = session.errors.length + session.csp.length;
 		await page.evaluate(() => {
@@ -1285,19 +1485,25 @@ try {
 	server = await startFixture();
 	fixture = `http://127.0.0.1:${server.address().port}`;
 	const extension = copyWorkingTree("current");
-	let current = null;
+	const currentBehaviors = [];
 	for (const lang of ["en", "it"]) {
 		for (const scale of [1, 2]) {
-			const behaviorResult = await runCurrent(extension, lang, scale);
-			if (behaviorResult && !behaviorResult.error) current = behaviorResult;
+			const behaviors = await runCurrent(extension, lang, scale);
+			currentBehaviors.push(...behaviors);
 		}
 	}
+	const current = currentBehaviors.find(item => item.outcome.effects)?.outcome ?? null;
 	const base = await runBase().catch(error => {
 		report("base", result("base run", [String(error.stack)]));
 		return null;
 	});
-	if (current && base) for (const item of differentialChecks(current, base)) report("current vs base", item);
-	else report("current vs base", result("differential", ["a behavior run is unavailable"]));
+	if (currentBehaviors.length && base) {
+		for (const { label, outcome } of currentBehaviors) {
+			for (const item of differentialChecks(outcome, base)) report(`current vs base (${label})`, item);
+		}
+	} else {
+		report("current vs base", result("differential", ["a behavior run is unavailable"]));
+	}
 	if (selfTest) {
 		if (!current) report("self-test", result("reference behavior", ["the current behavior run is unavailable"]));
 		else await negativeControls(current);

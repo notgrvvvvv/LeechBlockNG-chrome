@@ -66,8 +66,9 @@ test("popup.html uses the token stylesheet without legacy stylesheets, logo or v
 });
 
 test("the two active-tab actions are described by the explanatory line", () => {
-	const note = /<p\b[^>]*id="activeTabNote"[^>]*data-i18n="popupActiveTabNote"[^>]*>/.exec(popupHtml);
+	const note = /<p\b[^>]*id="activeTabNote"[^>]*data-i18n="popupActiveTabNote"[^>]*>([^<]*)<\/p>/.exec(popupHtml);
 	assert.ok(note, "popup.html must contain #activeTabNote bound to popupActiveTabNote");
+	assert.equal(note[1], catalogs.en.popupActiveTabNote.message, "popup.html fallback note must match en.popupActiveTabNote");
 	for (const id of ["resetRollover", "discardTime"]) {
 		const button = new RegExp(`<button\\b[^>]*id="${id}"[^>]*>`).exec(popupHtml)?.[0];
 		assert.match(button, /aria-describedby="activeTabNote"/, `#${id} must reference #activeTabNote`);
@@ -90,6 +91,8 @@ test("popup strings exist in both catalogs, have no forced line breaks and follo
 		assert.doesNotMatch(catalogs.it[key].message, /Lista blocco|Permett|Permess|Lockdown|Rollover/i,
 			`it.${key} must use the glossary terms`);
 	}
+	assert.doesNotMatch(catalogs.en.popupActiveTabNote.message, /if it has a time limit/i);
+	assert.doesNotMatch(catalogs.it.popupActiveTabNote.message, /se ha un limite di tempo/i);
 	assert.equal(catalogs.it.popupLockdown.message, "Blocco immediato");
 	assert.equal(catalogs.it.popupOverride.message, "Sblocco temporaneo");
 	assert.match(catalogs.it.popupCancelOverride.message, /Sblocco temporaneo/);

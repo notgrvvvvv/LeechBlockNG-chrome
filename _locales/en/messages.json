@@ -76,7 +76,7 @@
 
 	"popupActiveTabGroup": { "message": "Active tab" },
 
-	"popupActiveTabNote": { "message": "These act on the block set that will block the active tab first, if it has a time limit." },
+	"popupActiveTabNote": { "message": "Both act on the set that will block this tab first, even with no limit or on some allowed sites." },
 
 	"blockedPageTitle": { "message": "Site Blocked" },
 
