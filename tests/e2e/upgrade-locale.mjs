@@ -16,44 +16,48 @@ const LANGUAGES = [
 		uiLang: "de",
 		expectedHtmlLang: "en",
 		expectedBlockedTitle: "Site Blocked",
-		expectedWarning: "The page you're trying to access has been blocked by LeechBlock.",
-		expectedPasswordPrompt: "Enter the password to access the blocked page:",
+		expectedWarning: "Site blocked",
+		expectedPasswordWarning: "Password required",
+		expectedPasswordPrompt: "Enter the password to access this site",
 		expectedPopupOptions: "Options",
 		expectedResetRolloverHasBr: false,
-		expectedCountdownRegex: /^The page will be unblocked in \d+ second\(s\)\.$/,
+		expectedCountdownRegex: /^Access in \d+ s$/,
 		expectedCommandOptions: "Open the options page",
 	},
 	{
 		uiLang: "it-CH",
 		expectedHtmlLang: "it",
 		expectedBlockedTitle: "Sito bloccato",
-		expectedWarning: "La pagina a cui stai tentando di accedere è stata bloccata da LeechBlock.",
-		expectedPasswordPrompt: "Inserisci la password per accedere alla pagina bloccata:",
+		expectedWarning: "Sito bloccato",
+		expectedPasswordWarning: "Password richiesta",
+		expectedPasswordPrompt: "Inserisci la password per accedere al sito",
 		expectedPopupOptions: "Opzioni",
 		expectedResetRolloverHasBr: true,
-		expectedCountdownRegex: /^La pagina verrà sbloccata tra \d+ secondi\.$/,
+		expectedCountdownRegex: /^Accesso tra \d+ s$/,
 		expectedCommandOptions: "Apri la pagina delle opzioni",
 	},
 	{
 		uiLang: "it",
 		expectedHtmlLang: "it",
 		expectedBlockedTitle: "Sito bloccato",
-		expectedWarning: "La pagina a cui stai tentando di accedere è stata bloccata da LeechBlock.",
-		expectedPasswordPrompt: "Inserisci la password per accedere alla pagina bloccata:",
+		expectedWarning: "Sito bloccato",
+		expectedPasswordWarning: "Password richiesta",
+		expectedPasswordPrompt: "Inserisci la password per accedere al sito",
 		expectedPopupOptions: "Opzioni",
 		expectedResetRolloverHasBr: true,
-		expectedCountdownRegex: /^La pagina verrà sbloccata tra \d+ secondi\.$/,
+		expectedCountdownRegex: /^Accesso tra \d+ s$/,
 		expectedCommandOptions: "Apri la pagina delle opzioni",
 	},
 	{
 		uiLang: "en",
 		expectedHtmlLang: "en",
 		expectedBlockedTitle: "Site Blocked",
-		expectedWarning: "The page you're trying to access has been blocked by LeechBlock.",
-		expectedPasswordPrompt: "Enter the password to access the blocked page:",
+		expectedWarning: "Site blocked",
+		expectedPasswordWarning: "Password required",
+		expectedPasswordPrompt: "Enter the password to access this site",
 		expectedPopupOptions: "Options",
 		expectedResetRolloverHasBr: false,
-		expectedCountdownRegex: /^The page will be unblocked in \d+ second\(s\)\.$/,
+		expectedCountdownRegex: /^Access in \d+ s$/,
 		expectedCommandOptions: "Open the options page",
 	},
 ];
@@ -108,6 +112,22 @@ function extractGitTree(ref, targetDir) {
 		});
 	} finally {
 		fs.rmSync(tarPath, { force: true });
+	}
+	fs.cpSync(JQUERY_UI_SRC, path.join(targetDir, "jquery-ui"), { recursive: true });
+}
+
+function copyWorkingTree(targetDir) {
+	emptyDirSync(targetDir);
+	const files = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], {
+		cwd: REPO_ROOT, encoding: "utf8",
+	}).split("\0");
+	for (const file of new Set(files)) {
+		if (!file || file.startsWith(".") || file.startsWith("tests/")) continue;
+		const source = path.join(REPO_ROOT, file);
+		if (!fs.existsSync(source)) continue;
+		const target = path.join(targetDir, file);
+		fs.mkdirSync(path.dirname(target), { recursive: true });
+		fs.copyFileSync(source, target);
 	}
 	fs.cpSync(JQUERY_UI_SRC, path.join(targetDir, "jquery-ui"), { recursive: true });
 }
@@ -199,6 +219,7 @@ async function runLanguageScenario(config, port) {
 		expectedHtmlLang,
 		expectedBlockedTitle,
 		expectedWarning,
+		expectedPasswordWarning,
 		expectedPasswordPrompt,
 		expectedPopupOptions,
 		expectedResetRolloverHasBr,
@@ -316,10 +337,10 @@ async function runLanguageScenario(config, port) {
 			baseRedirectUrl.includes("it/blocked.html?");
 		recordResult(uiLang, "base-seed-sanity", baseRedirectOk, `url=${baseRedirectUrl || basePage.url()}`);
 
-		// Step 3: Close browser, replace D contents with HEAD + jquery-ui (same D & profile)
+		// Step 3: Close the browser and copy the working tree into the same extension directory.
 		await context.close();
 		context = null;
-		extractGitTree("HEAD", extDir);
+		copyWorkingTree(extDir);
 		// Clear Chromium's unpacked Service Worker script cache so updated importScripts("common.js")
 		// is loaded on relaunch (extension storage and ID in the profile remain untouched).
 		// background.js is byte-identical to the base, and with an unpacked extension even a
@@ -573,7 +594,7 @@ async function runLanguageScenario(config, port) {
 			pathname: location.pathname,
 			htmlLang: document.documentElement.lang,
 			warningText: document.querySelector("#lbWarningMsgDiv h1")?.textContent?.trim() || "",
-			promptText: document.querySelector("#lbPasswordForm p[data-i18n='passwordPrompt']")?.textContent?.trim() || "",
+			promptText: document.querySelector("#lbPasswordForm label[for='lbPasswordInput']")?.textContent?.trim() || "",
 		}));
 		const passwordUrlOk =
 			passwordUrl.startsWith(`chrome-extension://${extId}/password.html?`) &&
@@ -583,7 +604,7 @@ async function runLanguageScenario(config, port) {
 			uiLang,
 			"upgrade-password-i18n",
 			passwordInfo.htmlLang === expectedHtmlLang &&
-				passwordInfo.warningText === expectedWarning &&
+				passwordInfo.warningText === expectedPasswordWarning &&
 				passwordInfo.promptText === expectedPasswordPrompt,
 			`lang=${passwordInfo.htmlLang} (expected ${expectedHtmlLang}), heading="${passwordInfo.warningText}", prompt="${passwordInfo.promptText}"`
 		);

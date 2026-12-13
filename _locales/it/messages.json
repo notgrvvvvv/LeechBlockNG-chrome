@@ -72,29 +72,37 @@
 
 	"blockedPageTitle": { "message": "Sito bloccato" },
 
-	"blockedWarning": { "message": "La pagina a cui stai tentando di accedere è stata bloccata da {link}." },
+	"blockedWarning": { "message": "Sito bloccato" },
 
-	"delayedWarning": { "message": "La pagina a cui stai tentando di accedere è stata temporaneamente bloccata da {link}." },
+	"delayedWarning": { "message": "Attesa prima di accedere" },
 
-	"blockedSetDefault": { "message": "Lista blocco" },
+	"passwordWarning": { "message": "Password richiesta" },
 
-	"blockedKeywordMatched": { "message": "Parole chiave corrispondenti: {lbKeywordMatch}" },
+	"blockedSetDefault": { "message": "Gruppo" },
 
-	"blockedUnblockText": { "message": "La pagina verrà sbloccata il: {lbUnblockTime}" },
+	"blockedGroupLabel": { "message": "Gruppo di blocco" },
 
-	"blockedEndOfTime": { "message": "la fine dei tempi" },
+	"blockedKeywordMatched": { "message": "Parola chiave trovata: {lbKeywordMatch}" },
 
-	"delayedCountdownText": { "message": "La pagina verrà sbloccata tra {lbDelaySeconds} secondi." },
+	"blockedUnblockLabel": { "message": "Sblocco previsto" },
 
-	"passwordPrompt": { "message": "Inserisci la password per accedere alla pagina bloccata:" },
+	"blockedNoUnblockTime": { "message": "Al momento non è disponibile un orario di sblocco." },
 
-	"blockedCustomMsgIntro": { "message": "Un messaggio da te stesso:" },
+	"delayedGroupUnblockLabel": { "message": "Sblocco del gruppo" },
 
-	"supportNotice": { "message": "LeechBlock sarà sempre gratuito, ma se ha migliorato la tua vita,{br1}per piacere, considera di supportare lo sviluppo continuo{br2}{contribution} o {review}." },
+	"delayedCountdownText": { "message": "Accesso tra {lbDelaySeconds} s" },
 
-	"supportContributionLink": { "message": "con una donazione" },
+	"delayedInterrupted": { "message": "Il conto alla rovescia si è interrotto perché hai lasciato questa pagina. Riavvialo e rimani qui fino al termine." },
 
-	"supportReviewLink": { "message": "scrivendo una recensione" },
+	"delayedRestart": { "message": "Riavvia il conto alla rovescia" },
+
+	"passwordPrompt": { "message": "Inserisci la password per accedere al sito" },
+
+	"passwordSubmit": { "message": "Sblocca" },
+
+	"passwordIncorrect": { "message": "Password errata. Riprova." },
+
+	"blockedCustomMsgIntro": { "message": "Il tuo messaggio" },
 
 	"importThemeNormalized": { "message": "Il tema importato non è più disponibile: verrà usato Automatico quando salvi le opzioni." }
 
