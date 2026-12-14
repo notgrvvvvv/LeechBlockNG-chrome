@@ -397,8 +397,19 @@ Delayed shows its countdown and the group's scheduled unblock time when
 available. When losing focus interrupts the countdown, the page displays the
 reason and offers to restart the full wait. Restart reloads the same delay
 page, which asks the worker for the current block settings before starting a
-new countdown. An incorrect password clears the field and displays an error
-until the user edits it. Tag-level custom display styles leave elements with
+new countdown. Delayed also ends with a secondary, text-only «Close this tab»
+command (T-104). It stops the countdown and any automatic retry, then sends the
+existing `close` message, so the worker removes the tab without granting access
+or changing time data.
+Known boundary, accepted for T-104: Close cannot recall a `delayed` message the
+page already sent when the countdown reached zero. If both arrive while the
+worker is busy, it grants the access the completed wait earned and may start
+loading the site before it removes the tab.
+It works the same during an interruption, never receives initial focus and
+follows the link and restart control in the Tab order. Blocked and Password do
+not have it, and external custom delay pages (`lb-custom`) get no close handler
+even when they contain an element with the same ID. An incorrect password
+clears the field and displays an error until the user edits it. Tag-level custom display styles leave elements with
 the `hidden` attribute hidden. Custom styles can still set the display of the
 logo by either compatibility ID or the `.logo` class.
 
@@ -420,7 +431,15 @@ One scenario raises the stored delay while the countdown is interrupted,
 changes the focus setting and other block details, and verifies that the
 keyword survives the reload. Another saves tag-level display rules and checks
 that the restart control, optional unblock time and password error are hidden
-in the appropriate states. Unit tests cover the block script on partial external
+in the appropriate states. The close-command scenarios close a delay tab opened
+from a link on a fixture page (the opener stays), one opened as a new tab with
+a 3-second delay and Enter, and an interrupted one with Space. A listener added
+to the worker records the runtime messages: each tab may send only `blocked`
+and `close`, and the worker's in-memory `timedata2` must not change. A new tab
+on the same address shows the delay page again. The check also verifies the
+Tab order, the focus ring contrast of the command, that Enter and Space on the
+loaded page do not close it, and that the command is absent from Blocked and
+Password. Unit tests cover the block script on partial external
 pages. The browser check also measures Light, Dark and Automatic styles with
 both system schemes, horizontal overflow at 390, 768 and 1280 px, and reduced
 motion on elements and their pseudo-elements. It collects console errors,
@@ -437,7 +456,10 @@ with stale settings, and separately starts a second interval while the first
 is still running. In each case the fixture opens before the elapsed-time
 assertion allows it. It also checks that the assertions detect display and
 specificity regressions, a missing ID, a support link, low-contrast text, a
-transition under reduced motion and a hidden password error. The timing check
+transition under reduced motion and a hidden password error. For the close
+command, it replaces the handler with one that sends `delayed` and with one
+that starts a lockdown before closing, and makes the command take
+initial focus; the matching assertions must fail. The timing check
 detects departures beyond its one-second tolerance on the tested loopback
 fixture. User visual review, assistive technology and other platforms require
 separate checks.
