@@ -25,9 +25,9 @@ const THEME_PAGES = [
 	{ html: "blocked.html", script: "/blocked.js", tokens: true },
 	{ html: "delayed.html", script: "/blocked.js", tokens: true },
 	{ html: "diagnostics.html", script: "/diagnostics.js" },
-	{ html: "lockdown.html", script: "/lockdown.js" },
+	{ html: "lockdown.html", script: "/lockdown.js", tokens: true },
 	{ html: "options.html", script: "/options.js" },
-	{ html: "override.html", script: "/override.js" },
+	{ html: "override.html", script: "/override.js", tokens: true },
 	{ html: "password.html", script: "/blocked.js", tokens: true },
 	{ html: "popup.html", script: "/popup.js", tokens: true },
 	{ html: "stats.html", script: "/stats.js" },
@@ -174,7 +174,7 @@ test("extension scripts do not call setTheme and HTML pages load /theme.js befor
 		if (tokens) {
 			assert.match(src, /<html\b[^>]*class="lb-ui"/, `${html} should opt into the tokens`);
 			assert.match(src, /<link\b[^>]*href="\/lb-ui\.css"/, `${html} should load lb-ui.css`);
-			assert.doesNotMatch(src, /<link\b[^>]*(?:id="themeLink"|href="\/(?:themes\/|style\.css|fonts\.css))/, `${html} should omit the legacy stylesheets`);
+			assert.doesNotMatch(src, /<link\b[^>]*(?:id="themeLink"|href="\/(?:themes\/|style\.css|fonts\.css|options\.css))/, `${html} should omit the legacy stylesheets`);
 			assert.doesNotMatch(src, /jquery-ui|jquery\.js|ui-widget/, `${html} should not load jQuery UI (CP-12)`);
 		} else {
 			assert.match(src, /<link\b[^>]*id="themeLink"/, `${html} should contain #themeLink`);

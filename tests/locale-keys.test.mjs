@@ -17,6 +17,8 @@ const LOCALIZED_HTML_FILES = [
 	"blocked.html",
 	"delayed.html",
 	"password.html",
+	"lockdown.html",
+	"override.html",
 ];
 
 const REMOVED_LOCALE_FOLDERS = [
@@ -538,7 +540,7 @@ test("_locales/en/messages.json and _locales/it/messages.json have identical key
 	assert.equal(result.equal, true, `Locale catalogs out of sync: ${result.message}`);
 });
 
-test("every data-i18n* key in the four HTML pages exists in both en and it catalogs", () => {
+test("every data-i18n* key in the localized HTML pages exists in both en and it catalogs", () => {
 	const en = readJson("_locales/en/messages.json");
 	const it = readJson("_locales/it/messages.json");
 
