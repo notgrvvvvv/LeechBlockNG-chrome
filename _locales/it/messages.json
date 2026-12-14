@@ -22,35 +22,47 @@
 
 	"optionsMenuItem": { "message": "Opzioni" },
 
-	"lockdownMenuItem": { "message": "Lockdown" },
+	"lockdownMenuItem": { "message": "Blocco immediato" },
 
-	"overrideMenuItem": { "message": "Permetti" },
+	"overrideMenuItem": { "message": "Sblocco temporaneo" },
 
 	"statisticsMenuItem": { "message": "Statistiche" },
 
 	"addSiteMenuItem": { "message": "Aggiungi sito" },
 
-	"addSiteToBlockSetMenuItem": { "message": "Aggiungi sito a Lista blocco" },
+	"addSiteToBlockSetMenuItem": { "message": "Aggiungi sito al gruppo di blocco" },
 
 	"addPageMenuItem": { "message": "Aggiungi pagina" },
 
-	"addPageToBlockSetMenuItem": { "message": "Aggiungi pagina a Lista blocco" },
+	"addPageToBlockSetMenuItem": { "message": "Aggiungi pagina al gruppo di blocco" },
 
 	"commandOptions": { "message": "Apri la pagina delle opzioni" },
 
 	"commandStatistics": { "message": "Apri la pagina delle statistiche" },
 
-	"commandLockdown": { "message": "Attiva lockdown" },
+	"commandLockdown": { "message": "Attiva il Blocco immediato" },
 
-	"commandOverride": { "message": "Attiva permesso" },
+	"commandOverride": { "message": "Attiva lo Sblocco temporaneo" },
 
-	"commandCancelOverride": { "message": "Annulla permesso" },
+	"commandCancelOverride": { "message": "Termina lo Sblocco temporaneo" },
 
-	"commandAddSites": { "message": "Aggiungi siti a Lista blocco" },
+	"commandAddSites": { "message": "Aggiungi siti a un gruppo di blocco" },
 
-	"commandResetRollover": { "message": "Reimposta il tempo di rollover" },
+	"commandResetRollover": { "message": "Azzera il Riporto del tempo" },
 
 	"commandDiscardTime": { "message": "Scarta il tempo rimanente" },
+
+	"actionTitle": { "message": "Blocco siti" },
+
+	"actionTitleTimer": { "message": "Blocco siti — blocco tra $1" },
+
+	"warningNamedSetOne": { "message": "I siti del gruppo di blocco «$1» saranno bloccati tra 1 secondo." },
+
+	"warningNamedSetMany": { "message": "I siti del gruppo di blocco «$1» saranno bloccati tra $2 secondi." },
+
+	"warningUnnamedSetOne": { "message": "I siti del gruppo di blocco $1 saranno bloccati tra 1 secondo." },
+
+	"warningUnnamedSetMany": { "message": "I siti del gruppo di blocco $1 saranno bloccati tra $2 secondi." },
 
 	"popupOptions": { "message": "Opzioni" },
 

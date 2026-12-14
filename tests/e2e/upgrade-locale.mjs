@@ -351,8 +351,9 @@ async function runLanguageScenario(config, port) {
 		copyWorkingTree(extDir);
 		// Clear Chromium's unpacked Service Worker script cache so updated importScripts("common.js")
 		// is loaded on relaunch (extension storage and ID in the profile remain untouched).
-		// background.js is byte-identical to the base, and with an unpacked extension even a
-		// manifest version bump keeps the stale cached common.js (observed 2026-11-27). Whether a
+		// When this was observed, background.js was byte-identical to the base (T-015 later changed
+		// only its warning and tooltip texts), and with an unpacked extension even a manifest
+		// version bump kept the stale cached common.js (observed 2026-11-27). Whether a
 		// real Web Store (.crx) update re-registers the worker is not covered here; check it manually.
 		fs.rmSync(path.join(userDataDir, "Default", "Service Worker"), { recursive: true, force: true });
 

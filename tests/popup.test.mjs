@@ -61,8 +61,9 @@ test("popup.html uses the token stylesheet without legacy stylesheets, logo or v
 	assert.doesNotMatch(popupHtml, /themeLink|jquery-ui|ui-widget/);
 	const body = bodyOf(popupHtml);
 	assert.doesNotMatch(body, /<img\b|<svg\b|leechblock/i);
-	// Titles are T-015 work (neutral placeholder until T-070, CP-3), so the title stays unchanged.
-	assert.match(popupHtml, /<title>LeechBlock<\/title>/);
+	// T-015: neutral placeholder title from the catalog until T-070 names the product (CP-3).
+	assert.match(popupHtml, /<title data-i18n="actionTitle">Site blocking<\/title>/);
+	assert.doesNotMatch(/<title\b[^>]*>[^<]*<\/title>/.exec(popupHtml)[0], /leechblock/i);
 });
 
 test("the two active-tab actions are described by the explanatory line", () => {
