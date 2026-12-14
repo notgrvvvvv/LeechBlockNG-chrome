@@ -20,7 +20,7 @@ const strings = {
 	en: {
 		title: "Site Blocked", blocked: "Site blocked", delayed: "Access after a wait", password: "Password required",
 		group: "Block set", until: "Scheduled unblock", delayUntil: "Group unblock time", noEnd: "No unblock time is currently available.",
-		keyword: "Matched keyword: Quartz", countdown: "Access in 42 s", restart: "Restart countdown",
+		keyword: "Matched keyword: Quartz", countdown: "Access in 42 s", restart: "Restart countdown", close: "Close this tab",
 		interruption: "The countdown stopped because you left this page. Restart it and stay on this page until it finishes.",
 		passwordLabel: "Enter the password to access this site", submit: "Unlock", error: "Incorrect password. Try again.",
 	},
@@ -29,6 +29,7 @@ const strings = {
 		group: "Gruppo di blocco", until: "Sblocco previsto", delayUntil: "Sblocco del gruppo",
 		noEnd: "Al momento non è disponibile un orario di sblocco.",
 		keyword: "Parola chiave trovata: Quartz", countdown: "Accesso tra 42 s", restart: "Riavvia il conto alla rovescia",
+		close: "Chiudi questa scheda",
 		interruption: "Il conto alla rovescia si è interrotto perché hai lasciato questa pagina. Riavvialo e rimani qui fino al termine.",
 		passwordLabel: "Inserisci la password per accedere al sito", submit: "Sblocca", error: "Password errata. Riprova.",
 	},
@@ -234,6 +235,12 @@ async function exercise(initialPage, { site, lang, scale, out, strings, selfTest
 			&& await locator("lbLogoImg").getAttribute("alt") === ""
 			&& !await locator("lbLogoImg").evaluate(img => img.closest("a")));
 		check("no-original-promotion", await noSupport());
+		const close = await page.evaluate(() => [...document.querySelectorAll("#lbDelayClose, [data-i18n=delayedCloseTab]")]
+			.map(el => ({ id: el.id, tag: el.localName, type: el.type, text: el.innerText })));
+		check("close-command-only-on-delay-page", kind === "delayed"
+			? close.length === 1 && close[0].id === "lbDelayClose" && close[0].tag === "button" && close[0].type === "button"
+				&& close[0].text === strings.close && await present("lbDelayClose")
+			: close.length === 0, JSON.stringify(close));
 	}
 
 	async function verifyTheme(theme, system) {
@@ -400,6 +407,61 @@ async function exercise(initialPage, { site, lang, scale, out, strings, selfTest
 		}
 	}
 
+	// Walk the sequential focus order from the start of the page with Tab.
+	async function tabOrder() {
+		await page.evaluate(() => {
+			const start = document.createElement("span");
+			start.id = "testTabStart";
+			start.tabIndex = 0;
+			start.style.cssText = "position:fixed;opacity:0";
+			document.body.prepend(start);
+			start.focus();
+		});
+		const order = [];
+		try {
+			for (let i = 0; i < 8; i++) {
+				await page.keyboard.press("Tab");
+				const id = await page.evaluate(() => document.activeElement === document.body ? ""
+					: document.activeElement?.id || document.activeElement?.localName || "");
+				if (!id || id === "testTabStart" || order.includes(id)) break;
+				order.push(id);
+			}
+		} finally {
+			await locator("testTabStart").evaluate(element => element.remove());
+		}
+		return order;
+	}
+
+	// A key press that closes its own page rejects once the page is gone.
+	async function pressMayClose(target, key) {
+		try {
+			await target.press(key);
+		} catch (error) {
+			if (!/has been closed/.test(String(error))) throw error;
+		}
+	}
+
+	// The waiting stays the primary path: nothing has initial focus, and Enter
+	// or Space pressed on the loaded page neither closes it nor leaves it.
+	async function waitingStaysDefault() {
+		const unfocused = await page.evaluate(() => document.activeElement === document.body);
+		const url = page.url();
+		const closed = page.waitForEvent("close", { timeout: 1000 }).then(() => true, () => false);
+		await pressMayClose(page.keyboard, "Enter");
+		if (!page.isClosed()) await pressMayClose(page.keyboard, "Space");
+		const stayed = !await closed && page.url() === url && await present("lbCountdownText");
+		if (stayed) await page.evaluate(() => window.scrollTo(0, 0));
+		return unfocused && stayed;
+	}
+
+	async function verifyCloseCommand(theme) {
+		const order = await tabOrder();
+		check("tab-order", order.join() === "lbBlockedURLLink,lbDelayClose", order.join());
+		await keyboardFocus("lbDelayClose");
+		await verifyContrast("close-with-focus", ["lbDelayClose/focus"]);
+		await screenshot(`${theme}-delay-close-focus`);
+	}
+
 	async function verifyPassword(target, theme) {
 		const field = locator("lbPasswordInput");
 		const button = locator("lbPasswordSubmit");
@@ -471,7 +533,8 @@ async function exercise(initialPage, { site, lang, scale, out, strings, selfTest
 			await verify(remaining, other, devtools);
 		} finally {
 			await other.close();
-			await devtools.detach();
+			// The close command may have removed the delay tab already.
+			await devtools.detach().catch(() => {});
 		}
 	}
 
@@ -518,6 +581,10 @@ async function exercise(initialPage, { site, lang, scale, out, strings, selfTest
 			await verifyWidths();
 			await reducedMotion();
 			await verifyContrast("interrupted", ["lbDelayRestart", "lb-alert lb-alert--warning"]);
+			const order = await tabOrder();
+			check("tab-order/interrupted", order.join() === "lbDelayRestart,lbDelayClose", order.join());
+			await keyboardFocus("lbDelayClose");
+			await verifyContrast("close-interrupted-with-focus", ["lbDelayClose/focus"]);
 			await keyboardFocus("lbDelayRestart");
 			await restart.hover();
 			await verifyContrast("restart-hover-with-focus", ["lbDelayRestart", "lbDelayRestart/focus"]);
@@ -644,6 +711,7 @@ async function exercise(initialPage, { site, lang, scale, out, strings, selfTest
 					const fixture = await open(kind, theme, populated);
 					if (kind === "delayed" && populated) {
 						check("countdown-at-start", await page.evaluate(() => window.testInitialCountdown) === strings.countdown);
+						check("waiting-stays-default", await waitingStaysDefault());
 						check("countdown-is-not-a-live-region", !await locator("lbDelaySeconds").evaluate(el =>
 							el.closest("[aria-live]:not([aria-live=off]),[role=alert],[role=status],[role=log],[role=timer][aria-live]")));
 					}
@@ -655,6 +723,7 @@ async function exercise(initialPage, { site, lang, scale, out, strings, selfTest
 						await reducedMotion();
 						await keyboardFocus("lbBlockedURLLink");
 						await verifyContrast("link-with-focus", ["lbBlockedURLLink/focus"]);
+						if (kind === "delayed") await verifyCloseCommand(theme);
 						if (selfTest && theme === "light" && kind === "blocked") await negativeControls();
 						await verifyLogoRules(kind, theme);
 					} else if (kind === "delayed") {
@@ -684,11 +753,164 @@ async function exercise(initialPage, { site, lang, scale, out, strings, selfTest
 			}
 		}
 	}
+	// Records each runtime message the worker receives, next to the engine's own
+	// listener; it observes only and does not answer.
+	async function observeMessages() {
+		await worker.evaluate(() => {
+			if (self.testMessages) return;
+			self.testMessages = [];
+			chrome.runtime.onMessage.addListener((message, sender) => {
+				self.testMessages.push({ type: message.type, url: sender.url });
+			});
+		});
+	}
+
+	// Compare without the fragment, which the blocked URL may carry.
+	const messagesFrom = url => worker.evaluate(url => self.testMessages
+		.filter(m => m.url?.split("#")[0] === url.split("#")[0]).map(m => m.type), url);
+	// The worker's in-memory time data is what the engine reads and saves.
+	const timeData = () => worker.evaluate(() => JSON.stringify(gOptions.timedata2));
+
+	async function delayTab(tab, target) {
+		try {
+			await tab.goto(target, { waitUntil: "commit" });
+		} catch (error) {
+			if (!/ERR_ABORTED|interrupted by another navigation/i.test(String(error))) throw error;
+		}
+		await waitForDelayPage(tab);
+		return tab;
+	}
+
+	async function waitForDelayPage(tab) {
+		await tab.waitForFunction(prefix => location.href.startsWith(prefix)
+			&& Number(document.querySelector("#lbDelaySeconds")?.textContent) > 0, `${origin}/delayed.html?2&`);
+	}
+
+	// Activates the close command and reports what the tab and the worker did.
+	async function closeWith(tab, activate, settleMs = 0) {
+		const url = tab.url();
+		const before = await timeData();
+		const closed = tab.waitForEvent("close", { timeout: 5000 }).then(() => true, () => false);
+		await activate(tab.locator("#lbDelayClose"));
+		const isClosed = await closed;
+		if (settleMs) await new Promise(resolve => setTimeout(resolve, settleMs));
+		const after = await timeData();
+		const types = await messagesFrom(url);
+		const leftOpen = isClosed ? null : tab.url();
+		if (!isClosed) await tab.close();
+		return { closed: isClosed, types, sameTime: before === after, leftOpen, detail: JSON.stringify({ types, before, after, leftOpen }) };
+	}
+
+	const closedCleanly = result => result.closed && result.types.join() === "blocked,close" && result.sameTime;
+
+	async function stillDelayed(target) {
+		const tab = await context.newPage();
+		try {
+			await delayTab(tab, target);
+			return tab.url().startsWith(`${origin}/delayed.html?2&`) && await tab.locator("#lbCountdownText").isVisible()
+				&& !await tab.locator("#fixture").count();
+		} finally {
+			await tab.close();
+		}
+	}
+
+	async function openFromLink(target) {
+		const opener = await context.newPage();
+		await opener.goto(`${site}/opener/${sequence}`);
+		await opener.evaluate(target => {
+			const link = document.createElement("a");
+			link.id = "testDelayLink";
+			link.href = target;
+			link.target = "_blank";
+			link.textContent = "Open the blocked site";
+			document.body.append(link);
+		}, target);
+		const opened = context.waitForEvent("page");
+		await opener.locator("#testDelayLink").click();
+		const tab = await opened;
+		await waitForDelayPage(tab);
+		return { opener, tab };
+	}
+
+	async function verifyCloseTab() {
+		await observeMessages();
+		await seed("delayed", "light", true, {});
+
+		// A delay tab opened from a link: click closes it and the opener stays.
+		const linkTarget = `${site}/target/${++sequence}/close-from-link`;
+		const { opener, tab: linked } = await openFromLink(linkTarget);
+		const fromLink = await closeWith(linked, close => close.click());
+		check("link-tab/closes-without-access", closedCleanly(fromLink), fromLink.detail);
+		check("link-tab/opener-stays", !opener.isClosed() && opener.url() === `${site}/opener/${sequence}`
+			&& await opener.locator("#fixture").isVisible());
+		await opener.close();
+		check("link-tab/site-still-delayed", await stillDelayed(linkTarget));
+
+		// A delay tab opened as a new tab, closed with the keyboard. A short delay
+		// shows the countdown cannot complete as a side effect.
+		await seed("delayed", "light", true, { delaySecs2: "3" });
+		const newTarget = `${site}/target/${++sequence}/close-new-tab`;
+		const fresh = await delayTab(await context.newPage(), newTarget);
+		await fresh.bringToFront();
+		const fromKeyboard = await closeWith(fresh, async close => {
+			await close.focus();
+			await pressMayClose(close, "Enter");
+		}, 3500);
+		check("new-tab/enter-closes-without-access", closedCleanly(fromKeyboard), fromKeyboard.detail);
+		check("new-tab/site-still-delayed", await stillDelayed(newTarget));
+
+		// During an interruption the command behaves the same (Space activates).
+		const { target } = await open("delayed", "light", false);
+		await withInterruptedDelay(delaySeconds, async () => {
+			const interrupted = await closeWith(page, async close => {
+				await close.focus();
+				await pressMayClose(close, "Space");
+			});
+			check("interrupted/space-closes-without-access", closedCleanly(interrupted), interrupted.detail);
+		});
+		check("interrupted/site-still-delayed", await stillDelayed(target));
+
+		if (!selfTest) return;
+		// Controls: each must make an oracle above fail.
+		const control = async name => {
+			const tab = await delayTab(await context.newPage(), `${site}/target/${++sequence}/control-${name}`);
+			await tab.locator("#lbDelayClose").evaluate((close, name) => {
+				close.onclick = name === "delayed"
+					? () => chrome.runtime.sendMessage({ type: "delayed", blockedURL: gBlockedURL, blockedSet: gBlockedSet })
+					: () => chrome.runtime.sendMessage({ type: "lockdown", set: 2, endTime: Math.floor(Date.now() / 1000) + 3600 })
+						.then(() => chrome.runtime.sendMessage({ type: "close" }));
+			}, name);
+			return closeWith(tab, close => close.click());
+		};
+		await seed("delayed", "light", true, {});
+		const grants = await control("delayed");
+		check("mutation/close-sends-delayed", !closedCleanly(grants) && grants.types.includes("delayed") && !grants.closed, grants.detail);
+		const counters = await control("timedata");
+		await worker.evaluate(() => cancelLockdown(2));
+		check("mutation/close-changes-timedata", !closedCleanly(counters) && counters.closed && !counters.sameTime, counters.detail);
+	}
+
+	// Control: a close command that takes initial focus becomes the default
+	// action, so Enter alone on the loaded page closes the tab.
+	async function verifyStolenFocusControl() {
+		await open("delayed", "light", true);
+		await page.addInitScript(() => document.addEventListener("DOMContentLoaded",
+			() => document.getElementById("lbDelayClose")?.focus()));
+		await page.reload();
+		await waitForDelayPage(page);
+		const focused = await page.evaluate(() => document.activeElement?.id);
+		const closed = page.waitForEvent("close", { timeout: 1000 }).then(() => true, () => false);
+		await pressMayClose(page.keyboard, "Enter");
+		check("mutation/close-steals-initial-focus", focused === "lbDelayClose" && await closed, focused);
+	}
+
 	for (const [name, run] of [
 		["changed-delay", () => verifyUpdatedDelay()],
 		["tag-styles", verifyTagStyles],
 		["legacy-text-styles", verifyLegacyTextStyles],
+		["close-tab", verifyCloseTab],
 		...(selfTest ? [
+			["stolen-focus-control", verifyStolenFocusControl],
 			["stale-restart-control", () => verifyUpdatedDelay(true)],
 			["duplicate-interval-control", verifyDuplicateIntervalMutation],
 		] : []),

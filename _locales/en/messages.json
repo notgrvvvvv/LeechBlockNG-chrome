@@ -116,6 +116,8 @@
 
 	"delayedRestart": { "message": "Restart countdown" },
 
+	"delayedCloseTab": { "message": "Close this tab" },
+
 	"passwordPrompt": { "message": "Enter the password to access this site" },
 
 	"passwordSubmit": { "message": "Unlock" },

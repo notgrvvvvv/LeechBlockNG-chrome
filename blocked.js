@@ -7,6 +7,8 @@ const browser = chrome;
 var gBlockedURL;
 var gBlockedSet;
 var gHashCode;
+var gCountdown;
+var gClosing = false;
 
 // Create 32-bit integer hash code from string
 //
@@ -136,9 +138,12 @@ function processBlockInfo(info) {
 // Start the countdown for this page load
 //
 function startCountdown(display, delaySecs, delayCancel) {
+	// The close command may be used before the block info arrives
+	if (gClosing) return;
 	display.innerText = delaySecs;
 	let countdown = { delaySecs, delayCancel };
 	countdown.interval = window.setInterval(onCountdownTimer, 1000, countdown);
+	gCountdown = countdown;
 }
 
 // Handle countdown on delaying page
@@ -217,9 +222,30 @@ function onSubmitPassword() {
 // Attempt to reload blocked page
 //
 function reloadBlockedPage() {
-	if (gBlockedURL) {
+	// No automatic retry once the user chose to close the tab
+	if (gBlockedURL && !gClosing) {
 		document.location.href = gBlockedURL;
 	}
+}
+
+// Handle close button on delaying page: give up waiting.
+// Stop the countdown and the automatic retry so neither can run while the tab
+// closes; the worker
+// only removes the tab for "close", granting no access and changing no counters.
+//
+function onCloseTab() {
+	gClosing = true;
+	if (gCountdown) {
+		window.clearInterval(gCountdown.interval);
+	}
+	browser.runtime.sendMessage({ type: "close" });
+}
+
+// Only the internal delay page offers the command; external custom pages
+// (lb-custom) keep their own controls even with an element of the same ID.
+let closeTab = document.getElementById("lbDelayClose");
+if (closeTab && location.protocol === "chrome-extension:") {
+	closeTab.onclick = onCloseTab;
 }
 
 // Request block info from extension

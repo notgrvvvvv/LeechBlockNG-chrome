@@ -116,6 +116,8 @@
 
 	"delayedRestart": { "message": "Riavvia il conto alla rovescia" },
 
+	"delayedCloseTab": { "message": "Chiudi questa scheda" },
+
 	"passwordPrompt": { "message": "Inserisci la password per accedere al sito" },
 
 	"passwordSubmit": { "message": "Sblocca" },
