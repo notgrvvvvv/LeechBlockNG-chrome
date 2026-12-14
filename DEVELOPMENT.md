@@ -112,9 +112,10 @@ jQuery UI, so the check advances the Options clock by one second in both builds
 before the capture. Before each capture, the element the check waits for (such
 as `#form` or `#statsTable`) and its ancestors must have a computed opacity of 1,
 and pages that load jQuery must have no jQuery animation running. The check also
-verifies that `common.js`, `content.js`, `content.css`, `fonts.css` and every
-file the archive holds under `fonts/` and `themes/` are byte-identical in the
-working tree.
+verifies that `common.js`, `fonts.css` and every file the archive holds under
+`fonts/` and `themes/` are byte-identical in the working tree. T-015 changes
+`content.js` and `content.css`, so the outside-signals checks below cover them
+instead.
 
 T-012 redesigns Blocked, Delayed and Password with the token stylesheet under
 ADR 0004. The block-page check below covers the new composition and interactions,
@@ -390,6 +391,112 @@ the count sentences in both catalogs and that activation needs the access flag.
 The results cover headless Chromium and
 the fixture cases. Screen readers, forced colors, physical displays, packaged
 installation and density review require separate checks.
+
+### Texts and signals outside the pages
+
+The warning before blocking, the action tooltip, and the context menu and
+shortcut descriptions come from `_locales` in the interface language. The
+engine passes the set name, or the set number when the set has no name, and the
+catalog owns the sentence: "Sites in the “Social” block set will be blocked in
+30 seconds." or "Sites in block set 2 will be blocked in 30 seconds."; in
+Italian «I siti del gruppo di blocco «Social» saranno bloccati tra 30 secondi.»
+or «I siti del gruppo di blocco 2 saranno bloccati tra 30 secondi.». Separate
+catalog sentences cover one second and more seconds. Until T-070 chooses a name, the
+tooltip uses a neutral description. In English it reads "Site blocking", or
+"Site blocking — blocks in 00:12:34" while a block is counting down. In Italian
+it reads «Blocco siti» or «Blocco siti — blocco tra 00:12:34». The time is the
+engine's `formatTime()` output. `manifest.json` uses the text without the timer
+as `default_title`, and the popup uses it as its `<title>`.
+
+The ADR 0002 exception of 2026-12-14 allows only these engine changes:
+`background.js` reads the warning and tooltip texts from the catalog without
+changing when or to which tab it sends them, and `showAlert()` in `content.js`
+reuses the existing text element, so a second warning in the same page shows
+the new text instead of throwing. `tests/outside-signals.test.mjs` requires
+each of the three regions to equal its approved text exactly, puts the original
+regions back and compares the result with SHA-256 hashes of `background.js` and
+`content.js` at `4dcbcc0`. Any other change to either file, inside or outside
+the regions, fails; negative controls insert a statement inside each region and
+change code outside them. The same file checks the catalog keys and
+placeholders (a repeated placeholder fails), the Italian glossary terms in the
+menu and command keys, the manifest and popup titles, the `content.css` rules
+that must stay (class names, `z-index`, positions, fonts, `!important`
+declarations and the print rule), the color pairs and the warning icon. Its CSS
+parser keeps `;` and braces inside quotes and `url()`, takes the last value of a
+property and fails on a property declared twice in one rule.
+
+`content.css` is injected into every web page, which does not load `lb-ui.css`.
+It uses literal T-010 palette values. The timer is white with `#14181d` text and
+a 1px `#677280` border. The warning is `#fef5e4` with `#14181d` text, a 2px
+`#a87a2b` border, no shadow next to the border, and an inline SVG warning sign
+in `#7c4a03` that replaces the original logo. Both borders keep at least 3:1
+against white and near-black pages. They do not reach it on mid-grey pages,
+where no single color can. There is no animation. Every overlay element is a
+`div` and sets its own margin, padding, border and `background` shorthand, so a
+host rule such as `div { background-color: #121212; border: 3px solid red; }`
+does not reach it. The container, the icon and the text have a transparent
+background and no border, so the text and the sign sit on the warning
+background.
+
+Run with Playwright Chromium and `playwright-cli` on PATH:
+
+```sh
+node tests/e2e/outside-signals.mjs
+node tests/e2e/outside-signals.mjs --self-test
+```
+
+The check loads the working tree in English and Italian at 1× and 2× and lets
+the real worker warn a loopback page. It checks the warning for a named set and,
+after the worker re-arms it in the same page, for an unnamed set. For the
+one-second sentences it sets the tab's remaining seconds to 1 in the worker and
+calls the engine's own `checkWarning()`, because waiting for a real one-second
+warning would race the redirect. Those two warnings are the third and fourth in
+the same page. The check compares the worker and an extension page: both must
+resolve the same catalog messages and `@@ui_locale`. `getUILanguage()` is only
+checked for the language: it returned `it` in the worker and `it-IT` in the
+page under `--lang=it-IT`. It reads the default title, the popup title and the
+localized command descriptions. It reads the per-tab title with
+`chrome.action.getTitle()`. On a page without a block, a sentinel title must be
+replaced by the engine. On a blocked page, the title must carry the same time as
+the timer. It uses four host pages: white, `#121212`, and the same two pages
+with a stylesheet that gives every `div` a background (`#f4f4f4` or
+`#121212`), a text color, a 3px red border and 20px padding. On each page the
+shared PNG sampler measures the timer and warning text against their own
+backgrounds (at least 4.5:1). It also measures both borders against the host
+page outside and their fill inside (at least 3:1), and the warning sign against
+the surface right under it (at least 3:1). Border samples start 6px from the
+timer's corners and 14px from the warning's, and the run fails when any edge
+gets no sample; it also fails if the sampling loop in
+`tests/e2e/lib/token-pixels.mjs` changes, because the sample count mirrors it.
+On every page the container, icon and text must compute a transparent
+background and no border, and on the restyled pages each overlay element must
+compute the same box as on the plain page with the same scheme. Overlay
+elements must have no transitions or animations, with and without reduced
+motion. The run fails on console or page errors and on requests outside the
+extension and the fixture.
+
+`--self-test` must detect low-contrast timer and warning text, a hidden icon,
+the original logo as icon, a dark background under the icon, a missing left or
+right timer border and a missing left warning border, the original black
+borders and white warning on the dark page, and the original warning shadow on
+the white page. It writes wrong sentences into the visible warning (another
+key, the set name where the number belongs, or the other language) and the same
+check that accepts the engine's sentence must reject each of them. It also runs
+two modified copies of the working tree. With `content.js` from `4dcbcc0`, the
+first warning must appear and be dismissed, the second must not appear, and
+every console error must be the `TypeError` thrown by `showAlert()` on the
+engine's message. With `content.css` lacking the transparent backgrounds and
+removed borders, the restyled dark page must fail the text and icon contrast
+and the box check. The commands print a temporary folder with screenshots of
+the four host pages per language and scale, of the restyled dark page without
+the reset, and of the light page after the repeated warnings.
+
+Limits: the check covers four host pages in headless Chromium. Host rules that
+use `!important`, restyle fonts, or target other properties, such as `opacity`
+or `filter`, can still change the overlay. The context menu has no read API, so
+its titles are covered only by the static catalog check. Natural one-second
+timing, screen readers (the warning has no live region), forced colors and the
+browser frame around the action tooltip require separate checks.
 
 ## Legacy localized block URLs
 

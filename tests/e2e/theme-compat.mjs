@@ -61,7 +61,11 @@ function extractBaseline() {
 }
 
 function checkLegacyAssets(dir) {
-	for (const name of ["common.js", "content.js", "content.css", "fonts.css", "fonts", "themes"]) {
+	// T-015 changes content.js (second warning, ADR 0002 exception) and restyles
+	// content.css. tests/outside-signals.test.mjs limits the content.js change to
+	// that region and checks what content.css must keep; tests/e2e/outside-signals.mjs
+	// checks both in the browser.
+	for (const name of ["common.js", "fonts.css", "fonts", "themes"]) {
 		const baselineFiles = git("ls-tree", "-r", "--name-only", "-z", baseline, "--", name)
 			.toString().split("\0").filter(Boolean);
 		const changed = baselineFiles.filter(file =>

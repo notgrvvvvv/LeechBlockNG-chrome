@@ -90,6 +90,9 @@ function showAlert(text) {
 		alertText.setAttribute("class", "leechblock-alert-text");
 		alertBox.appendChild(alertText);
 		gAlert.appendChild(alertBox);
+	} else {
+		// Reuse the text element of the existing message box
+		alertText = gAlert.querySelector(".leechblock-alert-text");
 	}
 
 	// Set text

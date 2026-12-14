@@ -28,29 +28,41 @@
 
 	"statisticsMenuItem": { "message": "Statistics" },
 
-	"addSiteMenuItem": { "message": "Add Site" },
+	"addSiteMenuItem": { "message": "Add site" },
 
-	"addSiteToBlockSetMenuItem": { "message": "Add Site to Block Set" },
+	"addSiteToBlockSetMenuItem": { "message": "Add site to block set" },
 
-	"addPageMenuItem": { "message": "Add Page" },
+	"addPageMenuItem": { "message": "Add page" },
 
-	"addPageToBlockSetMenuItem": { "message": "Add Page to Block Set" },
+	"addPageToBlockSetMenuItem": { "message": "Add page to block set" },
 
 	"commandOptions": { "message": "Open the options page" },
 
 	"commandStatistics": { "message": "Open the statistics page" },
 
-	"commandLockdown": { "message": "Activate lockdown" },
+	"commandLockdown": { "message": "Activate Lockdown" },
 
-	"commandOverride": { "message": "Activate override" },
+	"commandOverride": { "message": "Activate Override" },
 
-	"commandCancelOverride": { "message": "Cancel override" },
+	"commandCancelOverride": { "message": "Cancel Override" },
 
-	"commandAddSites": { "message": "Add sites to block set" },
+	"commandAddSites": { "message": "Add sites to a block set" },
 
 	"commandResetRollover": { "message": "Reset rollover time" },
 
 	"commandDiscardTime": { "message": "Discard remaining time" },
+
+	"actionTitle": { "message": "Site blocking" },
+
+	"actionTitleTimer": { "message": "Site blocking — blocks in $1" },
+
+	"warningNamedSetOne": { "message": "Sites in the “$1” block set will be blocked in 1 second." },
+
+	"warningNamedSetMany": { "message": "Sites in the “$1” block set will be blocked in $2 seconds." },
+
+	"warningUnnamedSetOne": { "message": "Sites in block set $1 will be blocked in 1 second." },
+
+	"warningUnnamedSetMany": { "message": "Sites in block set $1 will be blocked in $2 seconds." },
 
 	"popupOptions": { "message": "Options" },
 

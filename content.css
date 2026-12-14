@@ -1,5 +1,11 @@
 /* LeechBlock content overlay style */
 
+/* Host pages do not load lb-ui.css, so colors are literal values from the
+ * T-010 palette. Each border keeps at least 3:1 against both a white and a
+ * near-black page, and the text at least 4.5:1 against its own background.
+ * Host pages may style every div, so each overlay element sets its own
+ * background and border instead of taking the host's. */
+
 .leechblock-timer {
 	z-index: 2147483647;
 	position: fixed;
@@ -10,8 +16,8 @@
 	margin: 2px;
 	padding: 4px 4px 2px 4px;
 	background: #fff;
-	color: #000;
-	border: 1px solid #000;
+	color: #14181d;
+	border: 1px solid #677280;
 	border-radius: 4px;
 	font-size: 12px;
 	font-style: normal !important;
@@ -36,6 +42,7 @@
 	height: 100%;
 	margin: auto;
 	padding: 0px;
+	border: none;
 	background: transparent;
 }
 
@@ -44,12 +51,11 @@
 	padding: 12px;
 	line-height: normal;
 	text-align: center;
-	background: #fff;
-	color: #000;
-	border: 1px solid #000;
+	background: #fef5e4;
+	color: #14181d;
+	border: 2px solid #a87a2b;
 	border-radius: 4px;
 	font: normal 16px Arial, Helvetica, sans-serif !important;
-	box-shadow: 2px 2px 2px #888;
 	user-select: none;
 	-moz-user-select: none;
 }
@@ -59,10 +65,14 @@
 	padding: 0px;
 	width: 32px;
 	height: 32px;
-	background-image: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAHLUlEQVRYhbWXa1CTZxbHI7XMrJ1pO86O0w8FEgIoAbGYtSqgExUDISawjq9Ct1BQbkIiJFxCQoA3CeSCkZtAIEBA1novoiCt2BYEWi+IKCmlIsK2asdp3a5bUERa/vshmGKXHQh1/zPv1/f8zv88zznnoVD+gAiCeIUgiFf+yD9sFkmSduv3EEu9y5XxXmXKj9apJTFsNnsZQRB/IknS7qUGm87QnsfjLdksT6OvKlfGrzQoGsPO1o4fGejB5e9HUNbbhcDDJWPMwqzWd/MyopmxsXSCIN7g8XhLCIKwn3Zo0byD0g3kMq8KZcI75WSeVzlZ712R2739lPFR+sWzODl4E533hmG48QUCjpWDUaFEyNFylF5pw4U7X8NkvgJxWyO2HS37N7NMcX11UVbDqoKsYu8ieQorMvKteTnkmS9ni9sb0X53CG3fDaL1H7dg7LsEcVsjWMdL4Vmng2etFh5VuXAvV2DFwWwsL5DBbb8Ea0tI7DxUAum54zBebsMJczdahwbwwcdHsDV010F/f/835gRYXSAPLOvtwo6ztZZgs3weNRowjLlwLyOxolgOtwNSuOnS4aJOAV2RBFp2ImjSeFDTYrBBnwVpZzMCw3YeDQgIWDonwKqi7IDS3s45ANRwr1DBvSwHK4oy4abPgKs2DS4qEeikEDR5IqgZcaCm7oFffiaknc1g7yKOzQuAmS9nl/Z2gjhbNztArRYexjy4Gyz2ryjMxGajDvyaA/DSSUDPFoKWuRdUSSycUnbD11YAT3321oO9nSCaZgfwMGnAMKrgXkZifZUGn98ZwHM9eTaBpBO10/ZHw1EUBZ982QIArndgZ9Oh2QGq1WBUKrHSoIT5wT0AwKVvh/DJwE0AwHc//WixPyUajsmRWK+V2gbgVZy9peR/AHjUauFRnQeGQYmSy58DADpHbmG5Ng1MfSampqbw0+PRafv3wHHfBwsAKJRvLu65iF2zOWDSYNdpE1Yb1fjnkzEAQPixSqwvJvHpLTMA4HTvFVDTYuAk3g0HYcTCAUKb6/8LYKVJg+F/PcTPE+PWuvfcG8H45DMAgPn+t/BWpcApLRpOyZFwEEbAR7cAgKKeiwibBYBRlYd3TVr0//A9AGD82TN8/eA+mvqvQ/RRPVyzBBb7xbvhmBQJB0E4fHQ2HkKmTrapcDYAk9bSfMpJfPPjAwBA66AZLuoUuCiT4ZwtAE22F9T03+xfEMBfNHJWwbV2vPd7gBo1GJUqMMpITPwyaam3+Rpc8sSgK5LgLE8ETRoHp9QYOIqi4CAIh4MgHL62AqzUSzbqu9vwfsvhF5tPdR4YFSqsMaqt9a+/1gUXlQjOpBA0eQJokjg4pe6x2u8gCIdfvgzpHU0ICt1xZF4A/qTEUdx2GhkdzTMANFh3SI/o5sNI+eSkFaC0q/VF+yWxOHX1C/gpUqwAoTWFCD1TO8Xj8QpDQkLenBOAzWa/Fnyy8lHtV1esACEN1RideIrf63jvZbjniuGcJQBNGo/qjlaMPX0Kumi3FUDTegZ+xeQkn88XsNns1+YEIAjCnlmp6vzy/rAVoLC7DQCgaG+C6VrXCxAPx37GOXMPro7cBgDkNHxoDe4gjEDTN33wlQlGg4OD/QmCsJ8TgEKhLFpdmBVb99VVbD9jgmetFlHNh629fgpTeDT+GAfaWzD88AcryNjTcUhP1sNpRv3XaSRQXjqPgIiwmxwO523KfDcjVizvz/wThidnhszwqNHAw6jC3xpM0He1Qnr+FNYU58AlzzL7NxZkY7tBB3dZIhzFUdbr5yCMQF33RfiWkL9wuVwFh8N5fV7BKRQKhcViLfbeL1PX9V/F+831ltlfmmNZPvQZcNWlwSVXBHrOPtDkCaBKLLPfMfm37LcUkFB8eR5bo8OHt23btsrm7TmAIJb6GbV3L90fwcZDesvsL5DBbX8GXDWpoKuSQc8RgCZLmNH9LNm7SfeiedAMH0XqOJ/PT7cp+xmyW5eauDbo6MEnXffuYK1RDbcCGVx16XBVp4CuTLJcP2k8qOnTzUcYARdJHFoG+7CpQv0r968hJ9hstgPFlq14pkiSXLwhPWEH75hhouPubWyu0llWr1wR6OQ+OMsTQZVONx9RFLxIET4dHoB/le5XDrHjMw6H402S5OIFBX8ugiDsfYSxXFa1fvTjO/1IaKyHa64YztlCOE+vXtT0GER9aMDp233wLc6ZDNi5/QKXy2XO99rNKSaT+eqWsDCvtbqMvqyuFjQN3IBvMQmaLB6swhy03OpD0mcN8JHvGw0KDq4IDAxczmQyX30pwZ+LJEk7Npu9zC8tTrXBqHn89/5uXLjdj/IbXdhYqpr0j3yvLygoKJLFYr31/3wvLuLxeEs4RDDDJ0d0bk2BfGxTfOQQn8/P4nK57jwebwlloQfOFpEkaRcSEvIml8v15HK5zhwO5/WX/jCdj2x+eM6i/wA9co387UiW6AAAAABJRU5ErkJggg==);
+	border: none;
+	background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 4 2.5 28h27z' fill='%237c4a03' stroke='%237c4a03' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M16 12.5v7' stroke='%23fef5e4' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='24' r='1.75' fill='%23fef5e4'/%3E%3C/svg%3E") no-repeat 0 0 / 32px 32px;
 }
 
 .leechblock-alert-text {
 	margin: auto;
 	padding: 8px 0px 0px 0px;
+	border: none;
+	background: transparent;
+	color: #14181d;
 }
