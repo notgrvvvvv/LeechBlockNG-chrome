@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { extensionUnderTest } from "./lib/extension-under-test.mjs";
 import { backgroundGeometry, componentStyle, referenceRatio, tokenContract } from "./lib/token-contract.mjs";
 import { readPixels } from "./lib/token-pixels.mjs";
 import { inspectStyles } from "./lib/token-styles.mjs";
@@ -1484,7 +1485,7 @@ try {
 	console.log(`Evidence: ${out}`);
 	server = await startFixture();
 	fixture = `http://127.0.0.1:${server.address().port}`;
-	const extension = copyWorkingTree("current");
+	const extension = extensionUnderTest ?? copyWorkingTree("current");
 	const currentBehaviors = [];
 	for (const lang of ["en", "it"]) {
 		for (const scale of [1, 2]) {

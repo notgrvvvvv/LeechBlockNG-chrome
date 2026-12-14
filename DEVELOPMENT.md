@@ -10,10 +10,116 @@
 2. Enable **Developer mode**
 3. Click **Load unpacked** and select this directory
 
+## Package the extension
+
+Install the full jQuery UI distribution listed above, keeping its
+`LICENSE.txt` and `AUTHORS.txt` in `jquery-ui/`. Use Node.js 22.2 or later.
+
+```sh
+node tools/package.mjs
+```
+
+For version `1.8`, this creates `dist/leechblock-1.8/` with three deliverables.
+
+- `extension/` is the directory to load unpacked.
+- `leechblock.zip` is the Chrome Web Store upload. Its root contains `manifest.json`.
+- `files.json` records each included path, size and SHA-256, along with the source,
+  extension and library versions, and the reasons for shipping licenses and notices.
+
+Use `--out <new-directory>` to choose another output location. Use a fresh
+directory under `dist/` or outside the checkout for each build. Existing output
+paths are refused. A working-tree build copies source bytes as checked out.
+Sorted ZIP paths and fixed timestamps make the ZIP and inventory
+byte-reproducible for the same inputs and checkout line-ending convention.
+LF and CRLF checkouts can produce different hashes. `--version <x.y.z>`
+rewrites the packaged `manifest.json` with the original line-ending convention.
+Each version component must be a decimal integer from 0 to 65535 without leading
+zeros, and at least one component must be nonzero.
+
+The policy in `tools/package-policy.mjs` lists shipped paths and exclusions.
+Packaging reports unclassified files even when Git ignores them. It skips Git
+metadata, GitHub metadata, development dependencies, tests, packaging tools and
+the output directory because they serve local development and repository
+maintenance. The package excludes the unused jQuery UI demo and alternate builds,
+unused original graphics and dormant Open Sans files. It retains the required
+original icons and logo. The packager reads the pinned jQuery and jQuery UI
+versions from their shipped headers and requires the accompanying notices.
+
+The resource check follows manifest entry points, HTML `src` and `href`,
+CSS `url()` and `@import`, and static JavaScript path literals. An included
+file must be reachable from an entry point or have a documented reason to ship.
+The check models the known theme paths and Chrome's locale catalog loading.
+It recognizes the file and URL forms used here. If new code computes resource
+paths at runtime, extend the check and exercise that code in Chromium.
+
+### Historical package for CP-5
+
+```sh
+node tools/package.mjs --ref e88ef65 --version 1.7.9
+```
+
+`--ref` reads a Git archive into a temporary directory. It converts archived
+text files to the line endings of the working-tree `manifest.json` (the first
+newline, or LF for a single-line manifest) and copies binary assets and the local
+jQuery UI distribution byte-for-byte. It requires Git and `tar`. The output is labeled
+`archive-<short-commit>-<version>` and records the full commit hash. Refs without
+T-011 retain their known locale catalogs, four localized HTML pages per
+non-root `localePath` and the old page icon. Refs without T-012 allow the legacy
+page stylesheet and Open Sans files with their license. Keep both changes in the local
+Git history so the script can determine which rules apply. Resource, version,
+notice, unknown-path and reachability checks still apply to the historical files.
+The working-tree build accepts only English and Italian catalogs with root paths
+and rejects localized HTML copies.
+
+### Signed CRX for CP-5
+
+```sh
+npm --prefix tests/e2e install
+npm --prefix tests/e2e exec -- playwright install chromium
+node tools/package.mjs --ref e88ef65 --version 1.7.9 --out dist/cp5-before --crx --key /path/outside/repo/cp5.pem
+node tools/package.mjs --out dist/cp5-after --crx --key /path/outside/repo/cp5.pem
+```
+
+Use the same external `.pem` for both builds so Chromium derives the same
+extension ID. `--key` also enables CRX output by itself. Use
+`--chrome <path-to-chromium>` to select another executable. The signed file is
+`leechblock.crx` next to the ZIP.
+
+To create a key, copy an unpacked package to a directory outside the repository
+and run Chromium with `--pack-extension=<external-copy-directory>` and no key.
+Chromium writes the new `.pem` and `.crx` next to that external copy. Keep the
+key outside the repository and pass its path to the script for subsequent
+packages. The script requires the supplied key and runs signing in a temporary
+directory outside the repository.
+
+### Packaged browser checks
+
+Set `LEECHBLOCK_EXTENSION_DIR` to the package's `extension/` directory, then run
+the checks below with the Playwright Chromium setup. Baseline comparisons still
+use their existing archived source. The page smoke check opens Options,
+Statistics, Add Sites and Diagnostics and checks for successful initialization,
+browser and service worker errors, and failed resources. The self-test verifies
+detection of a missing theme, a console error, a missing image and an uncaught
+service worker exception.
+
+```sh
+node tests/e2e/block-pages.mjs
+node tests/e2e/popup.mjs
+node tests/e2e/lockdown-override.mjs
+node tests/e2e/outside-signals.mjs
+node tests/e2e/packaged-pages.mjs
+node tests/e2e/packaged-pages.mjs --self-test
+```
+
+CP-5 still covers the first block after a signed CRX update on desktop Chrome
+with the service worker cache intact. T-074 covers the runtime matrix and
+minimum Chrome version on the final package.
+
 ## Automated Checks
 
-Run the inventory, locale, theme-wiring and `lb-ui.css` token checks
-(static contrast, rules and pure functions; no browser) with:
+Run the packaging checks in `tests/packaging.test.mjs`, the inventory, locale,
+theme-wiring and `lb-ui.css` token checks (static contrast, rules and pure
+functions; no browser) with:
 
 ```sh
 node --test tests/*.test.mjs

@@ -9,10 +9,11 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { blockMotionExceptions, blockPaintGeometry } from "./lib/block-visuals.mjs";
+import { extensionUnderTest } from "./lib/extension-under-test.mjs";
 import { playwrightCLI } from "./lib/playwright-session.mjs";
 import { readPixels } from "./lib/token-pixels.mjs";
 
-const root = fileURLToPath(new URL("../../", import.meta.url));
+const extension = extensionUnderTest ?? fileURLToPath(new URL("../../", import.meta.url));
 const out = fs.mkdtempSync(join(tmpdir(), "lbng-block-pages-"));
 const selfTest = process.argv.includes("--self-test");
 const strings = {
@@ -45,7 +46,7 @@ async function runBrowser(site, lang, scale) {
 			launchOptions: {
 				channel: "chromium", executablePath: chromium.executablePath(), headless: true,
 				args: [
-					`--disable-extensions-except=${root}`, `--load-extension=${root}`,
+					`--disable-extensions-except=${extension}`, `--load-extension=${extension}`,
 					`--lang=${locale}`, `--accept-lang=${locale}`,
 					"--force-color-profile=srgb", "--font-render-hinting=none",
 					"--disable-sync", "--disable-background-networking", "--disable-quic",
