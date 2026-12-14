@@ -7,3 +7,4 @@
 
 jquery-ui/**
 tests/e2e/node_modules/
+/dist/

@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { extensionUnderTest } from "./lib/extension-under-test.mjs";
 import { playwrightCLI } from "./lib/playwright-session.mjs";
 import { readPixels } from "./lib/token-pixels.mjs";
 
@@ -659,7 +660,7 @@ try {
 	for (const lang of ["en", "it"]) {
 		for (const scale of [1, 2]) {
 			try {
-				for (const result of await runBrowser({ site, lang, scale, extension: root, mode: "full" })) {
+				for (const result of await runBrowser({ site, lang, scale, extension: extensionUnderTest ?? root, mode: "full" })) {
 					record(`${lang}/${scale}x/${result.name}`, result.passed, result.detail);
 				}
 			} catch (error) {

@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { exerciseConfirmation } from "./lib/confirm-browser.mjs";
 import { exerciseConfirmationVisuals } from "./lib/confirm-visuals.mjs";
+import { extensionUnderTest } from "./lib/extension-under-test.mjs";
 import { playwrightCLI } from "./lib/playwright-session.mjs";
 import { readPixels } from "./lib/token-pixels.mjs";
 
@@ -87,7 +88,7 @@ function report(name, passed, detail = "") {
 try {
 	const jobs = [{ lang: "en", scale: 1, extension: extractBase(), base: true }];
 	for (const scale of [1, 2]) {
-		for (const lang of ["en", "it"]) jobs.push({ lang, scale, extension: root });
+		for (const lang of ["en", "it"]) jobs.push({ lang, scale, extension: extensionUnderTest ?? root });
 	}
 	const runs = [];
 	for (const job of jobs) {
