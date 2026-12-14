@@ -22,12 +22,13 @@ const out = fs.mkdtempSync(join(tmpdir(), "lbng-theme-compat-"));
 // leaves only this comparison: the current build still opens it in every
 // scenario for the theme, settled and distinct-theme checks.
 // tests/e2e/popup.mjs checks the new popup.
+// T-014 similarly replaces the Lockdown and Override pixels under ADR 0004.
 const comparePages = {
-	options: "#form", lockdown: "#form", override: "#form", stats: "#statsTable",
+	options: "#form", stats: "#statsTable",
 	"add-sites": "#form", diagnostics: "#form",
 };
 // Pages on lb-ui.css, without a theme link. The value is the element to wait for.
-const tokenPages = { popup: "#options" };
+const tokenPages = { popup: "#options", lockdown: "#form", override: "#form" };
 const scenarios = [
 	{ id: "light", theme: "light", system: "dark" },
 	{ id: "dark", theme: "dark", system: "light" },
@@ -160,8 +161,9 @@ async function exercise(page, { build, out, site, comparePages, tokenPages, scen
 	// A token page has no theme link to wait for. Record its stored theme reads
 	// and resolve each one a task after the page's own handler has run. A
 	// MessageChannel task still runs while a test clock is paused.
-	await context.addInitScript(() => {
-		if (location.protocol !== "chrome-extension:" || location.pathname !== "/popup.html") return;
+	await context.addInitScript(tokenPages => {
+		const name = location.pathname.slice(1, -5);
+		if (location.protocol !== "chrome-extension:" || !Object.hasOwn(tokenPages, name)) return;
 		const nextTask = () => new Promise(resolve => {
 			const { port1, port2 } = new MessageChannel();
 			port1.onmessage = () => resolve();
@@ -172,11 +174,13 @@ async function exercise(page, { build, out, site, comparePages, tokenPages, scen
 			const get = area.get.bind(area);
 			area.get = (...args) => {
 				const promise = get(...args);
-				if ([args[0]].flat().includes("theme")) window.themeCompatReads.push(promise.then(nextTask, nextTask));
+				if (args[0] == null || [args[0]].flat().includes("theme")) {
+					window.themeCompatReads.push(promise.then(nextTask, nextTask));
+				}
 				return promise;
 			};
 		}
-	});
+	}, tokenPages);
 	const worker = context.serviceWorkers()[0] || await context.waitForEvent("serviceworker", { timeout: 10000 });
 	const origin = worker.url().replace(/\/[^/]+$/, "");
 	const results = [];
@@ -266,7 +270,7 @@ async function exercise(page, { build, out, site, comparePages, tokenPages, scen
 		}, png.toString("base64"));
 	}
 
-	// The baseline popup is not compared, so only the current build opens token pages.
+	// Only the current build opens the redesigned token pages.
 	const pages = build === "current" ? { ...comparePages, ...tokenPages } : comparePages;
 	for (const { id, theme, system } of scenarios) {
 		await seed({ theme, timedata1: [1773057600, 3600, 0, 0, 0, 0, 0, 0, 0] });

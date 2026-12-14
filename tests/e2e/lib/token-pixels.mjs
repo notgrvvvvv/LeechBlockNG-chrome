@@ -84,7 +84,7 @@ export async function readPixels({ visible, background, barePage, unfilled, scal
 		return { ratio, unexpectedBackground };
 	}
 
-	function strokeRatios({ rect, width, offset, expected, outerOnly }) {
+	function strokeRatios({ rect, width, offset, expected, outerOnly, inset = 14 }) {
 		let outer = Infinity;
 		let inner = Infinity;
 		const thickness = width * scale;
@@ -96,7 +96,7 @@ export async function readPixels({ visible, background, barePage, unfilled, scal
 		]) {
 			const edgePixel = (edge - inward * offset) * scale - (inward < 0 ? 1 : 0);
 			const nearest = Math.round(edgePixel);
-			for (let along = Math.ceil((start + 14) * scale); along < (end - 14) * scale; along++) {
+			for (let along = Math.ceil((start + inset) * scale); along < (end - inset) * scale; along++) {
 				const at = across => horizontal ? pixel(along, across) : pixel(across, along);
 				// Find the stroke within one CSS pixel of its computed edge. Fit
 				// the full width so sampling starts just outside both sides.

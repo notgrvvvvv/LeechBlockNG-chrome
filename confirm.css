@@ -1,0 +1,200 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, you can obtain one at http://mozilla.org/MPL/2.0/. */
+
+.lb-ui .confirm-card {
+	box-sizing: border-box;
+	width: min(44rem, calc(100% - var(--space)));
+	margin: clamp(24px, 7vh, 64px) auto var(--space);
+	overflow-wrap: anywhere;
+}
+
+.confirm-card h1 {
+	margin: 0 0 var(--space);
+	font-size: clamp(1.5rem, 3vw, 2rem);
+	line-height: 1.2;
+}
+
+.confirm-card form {
+	display: grid;
+	gap: var(--space);
+}
+
+.confirm-card [hidden] {
+	display: none;
+}
+
+.confirm-card p,
+.confirm-card h2,
+.confirm-card h3,
+.confirm-card ul,
+.confirm-dialog h2,
+.confirm-dialog p {
+	margin: 0;
+}
+
+.confirm-card h2,
+.confirm-dialog h2 {
+	font-size: 1.25rem;
+}
+
+.confirm-card h3 {
+	font-size: 1rem;
+}
+
+.confirm-card fieldset {
+	min-inline-size: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.confirm-card legend {
+	margin-block-end: 8px;
+	padding: 0;
+	font-weight: 600;
+}
+
+.confirm-duration,
+.confirm-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px;
+}
+
+.confirm-field,
+.confirm-summary {
+	display: grid;
+	gap: 8px;
+	min-width: 0;
+}
+
+.confirm-duration > .confirm-field,
+.confirm-minutes {
+	width: 8rem;
+	max-width: 100%;
+}
+
+.confirm-field .lb-field {
+	box-sizing: border-box;
+	min-width: 0;
+}
+
+.confirm-field textarea {
+	resize: vertical;
+}
+
+.confirm-sets {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+	gap: 8px 16px;
+}
+
+.confirm-choice {
+	display: flex;
+	align-items: start;
+	gap: 8px;
+}
+
+.confirm-choice input {
+	box-sizing: border-box;
+	flex: none;
+	width: 18px;
+	height: 18px;
+	margin: 4px 0 0;
+	appearance: none;
+	border: 1px solid var(--border);
+	border-radius: 4px;
+	background: var(--field);
+}
+
+.confirm-choice input:checked {
+	display: grid;
+	place-content: center;
+	border-color: var(--primary-border);
+	background: var(--accent);
+	color: var(--on-accent);
+}
+
+.confirm-choice input:checked::before {
+	content: "";
+	width: 7px;
+	height: 4px;
+	border: solid currentColor;
+	border-width: 0 0 2px 2px;
+	transform: translateY(-1px) rotate(-45deg);
+}
+
+@media (forced-colors: active) {
+	.confirm-choice input {
+		appearance: auto;
+	}
+
+	.confirm-choice input:checked::before {
+		content: none;
+	}
+}
+
+.confirm-summary {
+	padding-block-start: 16px;
+	border-block-start: 1px solid var(--divider);
+}
+
+.confirm-summary ul {
+	padding-inline-start: 1.25em;
+}
+
+.confirm-summary #exceptions,
+.confirm-summary #limitRemaining {
+	margin-block-start: 8px;
+}
+
+.confirm-note {
+	color: var(--text-muted);
+}
+
+.confirm-card .confirm-error:not(:empty) {
+	margin-block: 8px;
+	color: var(--danger-text);
+}
+
+.confirm-card .confirm-error:empty {
+	margin: 0;
+}
+
+.confirm-code {
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+
+.confirm-code canvas {
+	display: block;
+	max-width: 100%;
+}
+
+.confirm-command {
+	padding: 8px 4px;
+	border: 0;
+	border-radius: 4px;
+	background: none;
+	color: var(--accent-text);
+	font: inherit;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	cursor: pointer;
+}
+
+.confirm-actions .lb-button {
+	cursor: pointer;
+}
+
+.lb-ui .confirm-dialog {
+	box-sizing: border-box;
+	width: min(28rem, calc(100% - var(--space)));
+}
+
+.confirm-dialog p,
+.confirm-dialog .confirm-actions {
+	margin-block-start: 12px;
+}

@@ -71,8 +71,9 @@ user on 2026-12-12).
 
 Limits of these checks:
 
-- They cover the synthetic page `tests/components.html`. The block pages and the
-  popup have their own browser checks and screenshots for density review.
+- They cover the synthetic page `tests/components.html`. The block pages, the
+  popup and the Lockdown and Override pages have their own browser checks and
+  screenshots for density review.
 - They run in headless Playwright Chromium with an sRGB color profile and no
   font hinting, on one operating system. Forced colors (high contrast mode),
   other system fonts, physical monitors, screen readers, full keyboard use and
@@ -99,10 +100,9 @@ node tests/e2e/theme-compat.mjs --self-test
 
 The check launches the working tree and a Git archive of
 `a50b5ed80a8f5155f92e17ea705c383c6643fd0c` in separate temporary Chromium profiles.
-It compares the dimensions and decoded RGBA pixels of 24 full-page screenshot
+It compares the dimensions and decoded RGBA pixels of 16 full-page screenshot
 pairs, each showing a page in its initial state after loading. The matrix covers
-Options, Lockdown, Override, Statistics,
-Add Sites and Diagnostics in Light, Dark and Automatic with both system color
+Options, Statistics, Add Sites and Diagnostics in Light, Dark and Automatic with both system color
 schemes. Forced themes use the opposite system scheme. Both builds use the same
 English locale, UTC time zone, jQuery UI files, 1240 × 1000 viewport and
 1× scale, with the page clock paused at a fixed time. The check waits for the
@@ -128,6 +128,11 @@ waits for `lb-ui.css` and for the stored theme to be read and applied, because
 the popup has no theme link, then checks `data-theme`, the settled state and
 that Light differs from Dark and Automatic light from Automatic dark. The popup
 check below covers the new composition.
+
+T-014 moves Lockdown and Override to the token stylesheet under ADR 0004.
+Their pages leave the pixel-identity matrix and join the working-tree checks
+for loading, settled state and distinct themes. The confirmation-page checks
+below cover their new composition and interactions.
 
 The working-tree checks exercise saved theme values from local and sync storage,
 the real text file and `chrome.storage.sync` import controls, the notice inside `#alertImportSuccess`
@@ -329,6 +334,62 @@ transition under reduced motion and a hidden password error. The timing check
 detects departures beyond its one-second tolerance on the tested loopback
 fixture. User visual review, assistive technology and other platforms require
 separate checks.
+
+### Lockdown and override confirmations
+
+Lockdown shows the proposed end and selected block sets as the duration or
+selection changes. A set with a later lockdown shows its existing end time.
+To cancel a lockdown that has started, open Options and go to that block set.
+
+Override shows its duration, end time, affected sets and remaining allowance
+before activation. A preset duration still requires the Activate button after
+any access check. The page records a passed access check in a script flag, so
+the confirmation form cannot activate an override while the password or code
+prompt is pending, even if the form is made visible. A held Enter key does not
+repeat from the access prompt into Activate. The summary skips disabled sets
+and lists sets whose active lockdown prevents override. An exception that ends
+within the current minute shows seconds. The remaining allowance and the limit
+notice use separate catalog sentences for zero, one and more overrides.
+Override can suspend a minimum block, subject to the set’s override settings.
+With post-activation confirmation enabled, Close or Escape dismisses the
+success dialog and closes the tab. When the allowance is exhausted, the limit
+notice closes the tab after acknowledgment.
+
+Run both commands with Playwright Chromium and `playwright-cli` on PATH.
+
+```sh
+node tests/e2e/lockdown-override.mjs
+node tests/e2e/lockdown-override.mjs --self-test
+```
+
+The test uses the real worker and storage in the unpacked extension. It checks
+lockdown selections and retention, override entry and preset confirmation,
+allowances with none, one and two remaining, limits of one and three reached,
+access checks including a fixed code drawn as an image, cancellation and
+loopback navigation. For password modes 1 and 9 and code modes 8 and 2, with
+and without a preset duration, it reveals the confirmation form while the
+prompt is pending and tries click, Enter and form submission. The worker must
+receive no override and keep `oret` and `orlc`. It compares
+runtime messages against the pre-redesign build for a single and multiple
+lockdown sets, an entered override duration and a preset override duration.
+The fixture freezes the wall clock in the page and worker for exact payload
+and display comparisons.
+
+The commands print a temporary folder with screenshots for English and
+Italian in Light and Dark at 1× and 2× and a JSON file with pixel contrast
+measurements. The visual check samples text, component borders and keyboard
+focus rings, including hover and focus together. It also checks Automatic,
+reduced motion, horizontal overflow at 360 and 1280 px, and browser errors,
+CSP violations and external requests. The self-test injects a wrong payload,
+an affected-set line that vanishes, a wrong remaining count, a single
+remaining sentence for every count, an early preset activation, a bypassed
+password check, an access flag that is already set, a page that ignores key
+repeat, low-contrast text, a reduced-motion transition and a missing focus
+ring. `tests/confirm-pages.test.mjs` loads `override.js` in a Node VM to check
+the count sentences in both catalogs and that activation needs the access flag.
+The results cover headless Chromium and
+the fixture cases. Screen readers, forced colors, physical displays, packaged
+installation and density review require separate checks.
 
 ## Legacy localized block URLs
 

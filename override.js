@@ -1,379 +1,362 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+ * file, you can obtain one at http://mozilla.org/MPL/2.0/. */
 
 const browser = chrome;
+const getElement = id => document.getElementById(id);
+const message = (key, substitutions) => browser.i18n.getMessage(key, substitutions);
 
 const LIMIT_PERIOD = {
-	"3600": "this hour",
-	"86400": "today",
-	"604800": "this week"
+	3600: "confirmPeriodHour",
+	86400: "confirmPeriodDay",
+	604800: "confirmPeriodWeek",
 };
 
-function log(message) { console.log("[LBNG] " + message); }
-function warn(message) { console.warn("[LBNG] " + message); }
+let gOptions;
+let gStorageArea;
+let gPresetMins;
+// Set only after a successful access check, or when no access control applies.
+// The confirmation and activation never rely on the visibility of #form alone.
+let gAccessConfirmed = false;
+let gFinished = false;
 
-function getElement(id) { return document.getElementById(id); }
-
-var gAccessConfirmed = false;
-var gAccessHashCode;
-var gClockOffset;
-var gOverrideConfirm;
-var gOverrideMins;
-var gOverrideLimit = false;
-var gOverrideLimitPeriod;
-var gOverrideLimitLeft;
-var gOverrideSetNames = [];
-var gClockTimeOpts;
-
-// Initialize form
-//
-function initForm() {
-	//log("initForm");
-
-	// Set up JQuery UI widgets
-	$("#activate").button();
-	$("#activate").click(activateOverride);
-	$("#cancel").button();
-	$("#cancel").click(closePage);
+function currentTime() {
+	return Math.floor(Date.now() / 1000) + gOptions.clockOffset * 60;
 }
 
-// Initialize page
-//
-function initializePage() {
-	//log("initializePage");
+function formatEndTime(endTime, now, showSeconds = false) {
+	const end = new Date(endTime * 1000);
+	const format = { hour: "numeric", minute: "2-digit" };
+	if (showSeconds) format.second = "2-digit";
+	if (gOptions.clockTimeFormat > 0) format.hour12 = gOptions.clockTimeFormat == 1;
+	const locale = document.documentElement.lang;
+	const time = end.toLocaleTimeString(locale, format);
+	if (end.toDateString() === new Date(now * 1000).toDateString()) return time;
+	const date = end.toLocaleDateString(locale, { year: "numeric", month: "short", day: "numeric" });
+	return `${time} (${date})`;
+}
 
-	browser.storage.local.get("sync").then(onGotSync, onError);
+function overrideEndTime(now) {
+	const minutes = gPresetMins || getElement("mins").value;
+	if (!gPresetMins && !checkPosIntFormat(minutes)) return null;
+	const endTime = now + minutes * 60;
+	return minutes > 0 && Number.isFinite(new Date(endTime * 1000).getTime()) ? endTime : null;
+}
 
-	function onGotSync(options) {
-		if (options["sync"]) {
-			browser.storage.sync.get().then(onGot, onError);
+function overridesLeft(now) {
+	const { orln, orlp, orlps, orlc } = gOptions;
+	if (!orln || !orlp) return null;
+	const used = orlps == getTimePeriodStart(now, orlp) ? orlc : 0;
+	return Math.max(0, orln - used);
+}
+
+function limitPeriod() {
+	return message(Object.hasOwn(LIMIT_PERIOD, gOptions.orlp) ? LIMIT_PERIOD[gOptions.orlp] : "confirmPeriodOther");
+}
+
+// Catalogs have separate zero, one and many sentences so that each language
+// can phrase the count naturally.
+function remainingMessage(count) {
+	if (count === 0) return message("confirmRemainingNone", limitPeriod());
+	if (count === 1) return message("confirmRemainingOne", limitPeriod());
+	return message("confirmRemainingMany", [String(count), limitPeriod()]);
+}
+
+function limitReachedMessage() {
+	const limit = Number(gOptions.orln);
+	if (limit === 1) return message("confirmLimitReachedOne", limitPeriod());
+	return message("confirmLimitReachedMany", [String(limit), limitPeriod()]);
+}
+
+function updateText(id, text) {
+	const element = getElement(id);
+	if (element.textContent !== text) element.textContent = text;
+}
+
+function updateSetList(id, lines) {
+	const list = getElement(id);
+	if (list.children.length !== lines.length || lines.some((line, i) => line !== list.children[i].textContent)) {
+		list.replaceChildren(...lines.map(line => {
+			const item = document.createElement("li");
+			item.textContent = line;
+			return item;
+		}));
+	}
+}
+
+function renderSummary() {
+	if (!gOptions || !gAccessConfirmed || gFinished || getElement("form").hidden) return;
+	const now = currentTime();
+	const endTime = overrideEndTime(now);
+	getElement("endLine").hidden = endTime === null;
+	updateText("endTime", endTime === null ? "" : formatEndTime(endTime, now));
+
+	const affected = [];
+	const locked = [];
+	let allowed = false;
+	for (let set = 1; set <= +gOptions.numSets; set++) {
+		if (!gOptions[`allowOverride${set}`]) continue;
+		allowed = true;
+		if (gOptions[`disable${set}`]) continue;
+		const name = gOptions[`setName${set}`] || message("confirmNumberedSet", String(set));
+		const lockdownEnd = gOptions[`timedata${set}`]?.[4];
+		if (lockdownEnd > now && !gOptions[`allowOverLock${set}`]) {
+			// Within the current minute, the minutes alone would read as already past.
+			const showSeconds = Math.floor(lockdownEnd / 60) === Math.floor(now / 60);
+			locked.push(message("confirmOverrideLocked", [name, formatEndTime(lockdownEnd, now, showSeconds)]));
 		} else {
-			browser.storage.local.get().then(onGot, onError);
+			affected.push(name);
 		}
 	}
+	getElement("noOverrideSets").hidden = allowed;
+	getElement("noAvailableSets").hidden = affected.length > 0 || !allowed;
+	getElement("affectedSets").hidden = affected.length === 0;
+	getElement("exceptions").hidden = locked.length === 0;
+	updateSetList("affectedSets", affected);
+	updateSetList("lockedSets", locked);
 
-	function onGot(options) {
-		cleanOptions(options);
+	const left = overridesLeft(now);
+	if (left === 0) {
+		showLimitReached();
+		return;
+	}
+	getElement("limitRemaining").hidden = left === null;
+	if (left !== null) updateText("limitRemaining", remainingMessage(left - 1));
+}
 
-		// Initialize form
-		initForm();
+function grantAccess() {
+	gAccessConfirmed = true;
+	showConfirmation();
+}
 
-		applyTheme(options["theme"]);
+function showConfirmation() {
+	if (!gOptions || !gAccessConfirmed || gFinished) return;
+	getElement("accessForm").hidden = true;
+	getElement("durationField").hidden = Boolean(gPresetMins);
+	getElement("presetLine").hidden = !gPresetMins;
+	if (gPresetMins) updateText("presetMinutes", gPresetMins);
+	getElement("form").hidden = false;
+	renderSummary();
+	if (!gFinished) getElement(gPresetMins ? "activate" : "mins").focus();
+}
 
-		// Get clock time format
-		gClockTimeOpts = {};
-		let clockTimeFormat = options["clockTimeFormat"];
-		if (clockTimeFormat > 0) {
-			gClockTimeOpts.hour12 = (clockTimeFormat == 1);
-		}
+function showResult(heading, detail) {
+	gFinished = true;
+	updateText("resultHeading", message(heading));
+	updateText("resultMessage", detail);
+	getElement("result").showModal();
+	getElement("form").hidden = true;
+	getElement("accessForm").hidden = true;
+}
 
-		gClockOffset = options["clockOffset"];
+function showLimitReached() {
+	showResult("confirmLimitHeading", limitReachedMessage());
+}
 
-		gOverrideConfirm = options["orc"];
-		gOverrideMins = options["orm"];
+function accessCodeLines(code, maxLength) {
+	const lines = [];
+	for (let offset = 0; offset < code.length;) {
+		const chunk = code.substring(offset, offset + maxLength);
+		const space = chunk.lastIndexOf(" ");
+		lines.push(space < 0 ? chunk : chunk.substring(0, space));
+		offset += space < 0 ? maxLength : space + 1;
+	}
+	return lines;
+}
 
-		// Check override limit (if specified)
-		let orln = options["orln"];
-		let orlp = options["orlp"];
-		let orlps = options["orlps"];
-		let orlc = options["orlc"];
-		if (orln && orlp) {
-			gOverrideLimit = true;
-			gOverrideLimitPeriod = LIMIT_PERIOD[orlp];
-			gOverrideLimitLeft = Math.max(0, orln - orlc);
-			let now = Math.floor(Date.now() / 1000) + (gClockOffset * 60);
-			let periodStart = getTimePeriodStart(now, orlp);
-			if (orlps == periodStart && gOverrideLimitLeft == 0) {
-				$("#alertLimitNum").html(orln);
-				$("#alertLimitReachedPeriod").html(gOverrideLimitPeriod);
-				$("#alertLimitReached").dialog("open");
-				return;
-			} else if (orlps != periodStart) {
-				gOverrideLimitLeft = orln;
+function showCodeImage(code) {
+	const container = getElement("promptAccessCodeImage");
+	const canvas = getElement("promptAccessCodeCanvas");
+	const ctx = canvas.getContext("2d");
+	container.hidden = false;
+
+	function draw() {
+		const font = "14px monospace";
+		ctx.font = font;
+		const charWidth = ctx.measureText("M").width;
+		const charsPerLine = Math.max(1, Math.min(64, Math.floor((container.clientWidth - 8) / charWidth)));
+		const lines = accessCodeLines(code, charsPerLine);
+		const width = Math.ceil(Math.max(...lines.map(line => ctx.measureText(line).width)) + 8);
+		const height = lines.length * 20 + 4;
+		canvas.width = width * devicePixelRatio;
+		canvas.height = height * devicePixelRatio;
+		canvas.style.width = `${width}px`;
+		canvas.style.height = `${height}px`;
+		ctx.scale(devicePixelRatio, devicePixelRatio);
+		ctx.font = font;
+		ctx.fillStyle = getComputedStyle(canvas).color;
+		lines.forEach((line, index) => ctx.fillText(line, 4, 17 + 20 * index));
+	}
+
+	const observer = new ResizeObserver(draw);
+	observer.observe(container, { box: "border-box" });
+	const scheme = matchMedia("(prefers-color-scheme: dark)");
+	scheme.addEventListener("change", draw);
+	return () => {
+		observer.disconnect();
+		scheme.removeEventListener("change", draw);
+	};
+}
+
+function showAccessPrompt(value, isCode, hidePassword) {
+	const form = getElement("accessForm");
+	const key = isCode ? "confirmCodeIncorrect" : "passwordIncorrect";
+	const hash = hashCode32(value);
+	let input;
+	let stopDrawing;
+
+	form.hidden = false;
+	if (isCode) {
+		getElement("codeField").hidden = false;
+		input = getElement("promptAccessCodeInput");
+		const lines = accessCodeLines(value, 64);
+		if (lines.length > 1) {
+			const multiline = document.createElement("textarea");
+			for (const { name, value } of input.attributes) {
+				if (name !== "type") multiline.setAttribute(name, value);
 			}
-		}
-
-		// Get list of sets to override
-		let numSets = +options["numSets"];
-		for (let set = 1; set <= numSets; set++) {
-			if (options[`allowOverride${set}`]) {
-				let setName = options[`setName${set}`];
-				if (setName) {
-					gOverrideSetNames.push(`Block Set ${set} (${setName})`);
-				} else {
-					gOverrideSetNames.push(`Block Set ${set}`);
+			multiline.rows = lines.length;
+			input.replaceWith(multiline);
+			input = multiline;
+			input.addEventListener("keydown", event => {
+				if (event.key === "Enter" && !event.isComposing) {
+					event.preventDefault();
+					form.requestSubmit();
 				}
-			}
+			});
 		}
-
-		confirmAccess(options);
-	}
-
-	function onError(error) {
-		warn("Cannot get options: " + error);
-		$("#alertRetrieveError").dialog("open");
-	}
-}
-
-// Close page
-//
-function closePage() {
-	// Request tab close
-	browser.runtime.sendMessage({ type: "close" });
-}
-
-// Set focus to minutes input field
-//
-function focusMins() {
-	$("#mins").focus();
-}
-
-// Confirm access to override
-//
-function confirmAccess(options) {
-	let ora = options["ora"];
-	let orp = options["orp"];
-	let code = options["orcode"];
-	let password = options["password"];
-	let hpp = options["hpp"];
-	let ppp = options["prevPastePassword"];
-
-	function onPaste(e) { e.preventDefault(); }
-
-	if (ora == 1 && password) {
-		gAccessHashCode = hashCode32(password);
-		if (hpp) {
-			$("#promptPasswordInput").attr("type", "password");
+		if (gOptions.accessCodeImage) {
+			stopDrawing = showCodeImage(value);
 		} else {
-			$("#promptPasswordInput").attr("type", "text");
+			const text = getElement("promptAccessCodeText");
+			text.textContent = lines.join("\n");
+			text.hidden = false;
 		}
-		$("#promptPasswordInput").val("");
-		if (ppp) {
-			$("#promptPasswordInput").on("paste", onPaste);
+	} else {
+		getElement("passwordField").hidden = false;
+		input = getElement("promptPasswordInput");
+		input.type = hidePassword ? "password" : "text";
+	}
+	if (isCode || gOptions.prevPastePassword) {
+		input.addEventListener("paste", event => event.preventDefault());
+	}
+
+	input.addEventListener("input", () => {
+		input.removeAttribute("aria-invalid");
+		updateText("accessError", "");
+	});
+	form.addEventListener("submit", event => {
+		event.preventDefault();
+		if (gFinished || gAccessConfirmed || form.hidden) return;
+		if (hashCode32(input.value) === hash) {
+			input.value = "";
+			stopDrawing?.();
+			grantAccess();
+		} else {
+			input.value = "";
+			input.setAttribute("aria-invalid", "true");
+			updateText("accessError", message(key));
+			input.focus();
 		}
-		$("#promptPassword").dialog("open");
-		$("#promptPasswordInput").focus();
-	} else if (ora == 8 && code) {
-		gAccessHashCode = hashCode32(code);
-		let numLines = displayAccessCode(code, options["accessCodeImage"]);
-		resizePromptInputHeight(numLines);
-		$("#promptAccessCodeInput").val("");
-		$("#promptAccessCodeInput").on("paste", onPaste);
-		$("#promptAccessCode").dialog("open");
-		$("#promptAccessCodeInput").focus();
+	});
+	input.focus();
+}
+
+function confirmAccess() {
+	const { ora, orp, orcode, password, hpp } = gOptions;
+	if (ora == 1 && password) {
+		showAccessPrompt(password, false, hpp);
 	} else if (ora == 9 && orp) {
-		gAccessHashCode = hashCode32(orp);
-		$("#promptPasswordInput").attr("type", "password");
-		$("#promptPasswordInput").val("");
-		if (ppp) {
-			$("#promptPasswordInput").on("paste", onPaste);
-		}
-		$("#promptPassword").dialog("open");
-		$("#promptPasswordInput").focus();
+		showAccessPrompt(orp, false, true);
+	} else if (ora == 8 && orcode) {
+		showAccessPrompt(orcode, true);
 	} else if (ora >= 2 && ora <= 4) {
 		let code = createAccessCode(32);
-		if (ora > 2) {
-			code += createAccessCode(32);
-		}
-		if (ora > 3) {
-			code += createAccessCode(64);
-		}
-		gAccessHashCode = hashCode32(code);
-		let numLines = displayAccessCode(code, options["accessCodeImage"]);
-		resizePromptInputHeight(numLines);
-		$("#promptAccessCodeInput").val("");
-		$("#promptAccessCodeInput").on("paste", onPaste);
-		$("#promptAccessCode").dialog("open");
-		$("#promptAccessCodeInput").focus();
-	} else if (gOverrideMins) {
-		// Override duration already specified in General options
-		activateOverride();
+		if (ora > 2) code += createAccessCode(32);
+		if (ora > 3) code += createAccessCode(64);
+		showAccessPrompt(code, true);
 	} else {
-		// Override duration not specified in General options
-		$("#form").show();
-		setTimeout(focusMins, 100);
+		grantAccess();
 	}
 }
 
-// Display access code (as text or image)
-//
-function displayAccessCode(code, asImage) {
-	let codeText = getElement("promptAccessCodeText");
-	let codeImage = getElement("promptAccessCodeImage");
-	let codeCanvas = getElement("promptAccessCodeCanvas");
-
-	let lines = [];
-	let idx = 0;
-	do {
-		let chunk = code.substring(idx, idx + 64)
-		let spaceIdx = chunk.lastIndexOf(" ");
-		if (spaceIdx == -1) {
-			lines.push(chunk);
-			idx += 64;
-		} else {
-			lines.push(chunk.substring(0, spaceIdx));
-			idx += spaceIdx + 1;
-		}
-	} while (idx < code.length);
-
-	if (asImage) {
-		// Display code as image
-		codeText.style.display = "none";
-		codeImage.style.display = "";
-		let ctx = codeCanvas.getContext("2d");
-		ctx.font = "normal 14px monospace";
-		let width = ctx.measureText(code.substring(0, 64)).width + 8;
-		let height = lines.length * 16 + 8;
-		codeCanvas.width = width * devicePixelRatio;
-		codeCanvas.height = height * devicePixelRatio;
-		ctx.scale(devicePixelRatio, devicePixelRatio);
-		codeCanvas.style.width = width + 'px';
-		codeCanvas.style.height = height + 'px';
-		ctx.font = "normal 14px monospace"; // resizing canvas resets font!
-		ctx.fillStyle = "#000";
-		for (let i = 0; i < lines.length; i++) {
-			ctx.fillText(lines[i], 4, 16 * (i+1));
-		}
-	} else {
-		// Display code as text
-		codeText.style.display = "";
-		codeImage.style.display = "none";
-		for (let i = 0; i < lines.length; i++) {
-			codeText.appendChild(document.createTextNode(lines[i]));
-			codeText.appendChild(document.createElement("br"));
-		}
+async function initializePage() {
+	try {
+		const { sync } = await browser.storage.local.get("sync");
+		gStorageArea = sync ? "sync" : "local";
+		gOptions = await browser.storage[gStorageArea].get();
+		cleanOptions(gOptions);
+		applyTheme(gOptions.theme);
+		gPresetMins = gOptions.orm;
+		const now = currentTime();
+		if (gPresetMins && overrideEndTime(now) === null) gPresetMins = "";
+		if (overridesLeft(now) === 0) showLimitReached();
+		else confirmAccess();
+	} catch {
+		updateText("retrieveError", message("confirmRetrieveError"));
+		getElement("closeOnError").hidden = false;
 	}
-
-	return lines.length;
 }
 
-// Convert #promptAccessCodeInput to a textarea and resize its height based
-// on the number of lines of the access code
-//
-function resizePromptInputHeight(numLines) {
-	if (numLines < 2) return;
-	let codeInput = getElement("promptAccessCodeInput");
-	let textarea = document.createElement("textarea");
-	textarea.id = codeInput.id;
-	textarea.font = codeInput.font;
-	textarea.rows = numLines;
-	textarea.cols = codeInput.size - 2; // need -2 to align input text with prompt
-	codeInput.replaceWith(textarea);
-}
-
-// Activate override
-//
-function activateOverride() {
-	// Get duration from form if not already specified
-	if (!gOverrideMins) {
-		gOverrideMins = $("#mins").val();
-		if (!gOverrideMins || !checkPosIntFormat(gOverrideMins)) {
-			gOverrideMins = "";
-			$("#mins").val("");
-			$("#alertNoDuration").dialog("open");
-			return;
-		}
+function activateOverride(event) {
+	event.preventDefault();
+	if (!gOptions || !gAccessConfirmed || gFinished || getElement("form").hidden) return;
+	const now = currentTime();
+	const endTime = overrideEndTime(now);
+	if (endTime === null) {
+		const mins = getElement("mins");
+		mins.value = "";
+		getElement("endLine").hidden = true;
+		mins.setAttribute("aria-invalid", "true");
+		updateText("durationError", message("confirmInvalidDuration"));
+		mins.focus();
+		return;
+	}
+	if (overridesLeft(now) === 0) {
+		showLimitReached();
+		return;
 	}
 
-	// Calculate end time for override
-	let endTime = Math.floor(Date.now() / 1000) + (gClockOffset * 60) + (gOverrideMins * 60);
-
-	// Request override
-	let message = {
-		type: "override",
-		endTime: endTime
-	};
-	browser.runtime.sendMessage(message);
-
-	if (gOverrideConfirm) {
-		// Show confirmation dialog
-		endTime = new Date(endTime * 1000);
-		$("#alertOverrideEndTime").html(endTime.toLocaleTimeString(undefined, gClockTimeOpts));
-		if (gOverrideSetNames.length > 0) {
-			$("#alertOverrideNoSets").hide();
-			$("#alertOverrideSets").show();
-			$("#alertOverrideSetList").html("<ul><li>" + gOverrideSetNames.join("</li><li>") + "</li></ul>");
-		}
-		if (gOverrideLimit) {
-			$("#alertOverrideLimit").show();
-			$("#alertLimitLeft").html(gOverrideLimitLeft - 1);
-			$("#alertLimitPeriod").html(gOverrideLimitPeriod);
-		}
-		$("#alertOverrideActivated").dialog("open");
+	browser.runtime.sendMessage({ type: "override", endTime });
+	if (gOptions.orc) {
+		showResult("confirmOverrideActivated", message("confirmOverrideActivatedUntil", formatEndTime(endTime, now)));
 	} else {
-		// Close page immediately (no confirmation dialog)
 		closePage();
 	}
 }
 
-// Initialize access control prompt
-//
-function initAccessControlPrompt(prompt) {
-	// Create functions for buttons
-	let dialogButtons = {
-		OK: function () {
-			let input = $(`#${prompt}Input`);
-			if (hashCode32(input.val()) == gAccessHashCode) {
-				gAccessConfirmed = true;
-				if (gOverrideMins) {
-					// Slight delay to allow focus to pass to new dialog
-					setTimeout(activateOverride, 100);
-				} else {
-					$("#form").show();
-					setTimeout(focusMins, 100);
-				}
-				$(`#${prompt}`).dialog("close");
-			} else {
-				input.val("");
-				input.effect({ effect: "highlight", color: "#ff0000" });
-				input.focus();
-			}
-		},
-		Cancel: function () {
-			$(`#${prompt}`).dialog("close");
-		}
-	};
-
-	// Initialize prompt dialog
-	$(`#${prompt}`).dialog({
-		autoOpen: false,
-		modal: true,
-		width: 600,
-		buttons: dialogButtons,
-		close: function (event, ui) { if (!gAccessConfirmed) closePage(); }
-	});
-
-	// Connect ENTER key to OK button
-	$(`#${prompt}Input`).keydown(
-		function (event) {
-			if (event.which == 13) {
-				dialogButtons.OK();
-			}
-		}
-	);
+function closePage() {
+	gFinished = true;
+	browser.runtime.sendMessage({ type: "close" });
 }
 
-/*** STARTUP CODE BEGINS HERE ***/
-
-// Initialize alert dialogs
-$("div[id^='alert']").dialog({
-	autoOpen: false,
-	modal: true,
-	width: 500,
-	buttons: {
-		OK: function () { $(this).dialog("close"); }
+getElement("form").addEventListener("submit", activateOverride);
+// Focus moves to Activate when a preset duration follows the access step.
+// A held Enter key must not repeat into an activation.
+getElement("activate").addEventListener("keydown", event => {
+	if (event.repeat) event.preventDefault();
+});
+getElement("mins").addEventListener("input", event => {
+	event.target.removeAttribute("aria-invalid");
+	updateText("durationError", "");
+	renderSummary();
+});
+getElement("result").addEventListener("close", closePage);
+for (const button of document.querySelectorAll("[data-close]")) {
+	button.addEventListener("click", closePage);
+}
+browser.storage.onChanged.addListener((changes, area) => {
+	if (area !== gStorageArea || !gOptions || gFinished) return;
+	let relevant = false;
+	for (const [key, change] of Object.entries(changes)) {
+		if (/^(allowOverride\d+|allowOverLock\d+|disable\d+|setName\d+|timedata\d+|numSets|orln|orlp|orlps|orlc)$/.test(key)) {
+			gOptions[key] = change.newValue;
+			relevant = true;
+		}
 	}
+	if (!relevant) return;
+	cleanOptions(gOptions);
+	renderSummary();
 });
-$("#alertLimitReached").dialog({
-	close: function (event, ui) { closePage(); }
-});
-$("#alertOverrideActivated").dialog({
-	close: function (event, ui) { closePage(); }
-});
-
-// Initialize access control prompts
-initAccessControlPrompt("promptPassword");
-initAccessControlPrompt("promptAccessCode");
-
-document.addEventListener("DOMContentLoaded", initializePage);
+window.setInterval(renderSummary, 1000);
+initializePage();
