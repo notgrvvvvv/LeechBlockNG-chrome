@@ -53,7 +53,7 @@ function initializePage() {
 		// Initialize form
 		initForm();
 
-		setTheme(gOptions["theme"]);
+		applyTheme(gOptions["theme"]);
 
 		$("#form").show();
 	}

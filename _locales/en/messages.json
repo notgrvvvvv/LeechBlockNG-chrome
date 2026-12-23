@@ -15,6 +15,11 @@
 		"description": "Path to localized files."
 	},
 
+	"htmlLang": {
+		"message": "en",
+		"description": "Language code for the HTML lang attribute."
+	},
+
 	"optionsMenuItem": { "message": "Options" },
 
 	"lockdownMenuItem": { "message": "Lockdown" },
@@ -23,12 +28,145 @@
 
 	"statisticsMenuItem": { "message": "Statistics" },
 
-	"addSiteMenuItem": { "message": "Add Site" },
+	"addSiteMenuItem": { "message": "Add site" },
 
-	"addSiteToBlockSetMenuItem": { "message": "Add Site to Block Set" },
+	"addSiteToBlockSetMenuItem": { "message": "Add site to block set" },
 
-	"addPageMenuItem": { "message": "Add Page" },
+	"addPageMenuItem": { "message": "Add page" },
 
-	"addPageToBlockSetMenuItem": { "message": "Add Page to Block Set" }
+	"addPageToBlockSetMenuItem": { "message": "Add page to block set" },
+
+	"commandOptions": { "message": "Open the options page" },
+
+	"commandStatistics": { "message": "Open the statistics page" },
+
+	"commandLockdown": { "message": "Activate Lockdown" },
+
+	"commandOverride": { "message": "Activate Override" },
+
+	"commandCancelOverride": { "message": "Cancel Override" },
+
+	"commandAddSites": { "message": "Add sites to a block set" },
+
+	"commandResetRollover": { "message": "Reset rollover time" },
+
+	"commandDiscardTime": { "message": "Discard remaining time" },
+
+	"actionTitle": { "message": "Site blocking" },
+
+	"actionTitleTimer": { "message": "Site blocking — blocks in $1" },
+
+	"warningNamedSetOne": { "message": "Sites in the “$1” block set will be blocked in 1 second." },
+
+	"warningNamedSetMany": { "message": "Sites in the “$1” block set will be blocked in $2 seconds." },
+
+	"warningUnnamedSetOne": { "message": "Sites in block set $1 will be blocked in 1 second." },
+
+	"warningUnnamedSetMany": { "message": "Sites in block set $1 will be blocked in $2 seconds." },
+
+	"popupOptions": { "message": "Options" },
+
+	"popupLockdown": { "message": "Lockdown" },
+
+	"popupOverride": { "message": "Override" },
+
+	"popupStatistics": { "message": "Statistics" },
+
+	"popupAddSites": { "message": "Add sites" },
+
+	"popupCancelOverride": { "message": "Cancel Override" },
+
+	"popupResetRollover": { "message": "Reset rollover time" },
+
+	"popupDiscardTime": { "message": "Discard remaining time" },
+
+	"popupOnlineSupport": { "message": "Online support" },
+
+	"popupMainGroup": { "message": "Main actions" },
+
+	"popupMoreGroup": { "message": "More actions" },
+
+	"popupActiveTabGroup": { "message": "Active tab" },
+
+	"popupActiveTabNote": { "message": "Both act on the set that will block this tab first, even with no limit or on some allowed sites." },
+
+	"blockedPageTitle": { "message": "Site Blocked" },
+
+	"blockedWarning": { "message": "Site blocked" },
+
+	"delayedWarning": { "message": "Access after a wait" },
+
+	"passwordWarning": { "message": "Password required" },
+
+	"blockedSetDefault": { "message": "Block set" },
+
+	"blockedGroupLabel": { "message": "Block set" },
+
+	"blockedKeywordMatched": { "message": "Matched keyword: {lbKeywordMatch}" },
+
+	"blockedUnblockLabel": { "message": "Scheduled unblock" },
+
+	"blockedNoUnblockTime": { "message": "No unblock time is currently available." },
+
+	"delayedGroupUnblockLabel": { "message": "Group unblock time" },
+
+	"delayedCountdownText": { "message": "Access in {lbDelaySeconds} s" },
+
+	"delayedInterrupted": { "message": "The countdown stopped because you left this page. Restart it and stay on this page until it finishes." },
+
+	"delayedRestart": { "message": "Restart countdown" },
+
+	"delayedCloseTab": { "message": "Close this tab" },
+
+	"passwordPrompt": { "message": "Enter the password to access this site" },
+
+	"passwordSubmit": { "message": "Unlock" },
+
+	"passwordIncorrect": { "message": "Incorrect password. Try again." },
+
+	"blockedCustomMsgIntro": { "message": "Message from yourself" },
+
+	"importThemeNormalized": { "message": "The imported theme is no longer available: Automatic will be used when you save the options." },
+
+	"confirmDuration": { "message": "Duration" },
+	"confirmHours": { "message": "Hours" },
+	"confirmMinutes": { "message": "Minutes" },
+	"confirmDurationMinutes": { "message": "Duration in minutes" },
+	"confirmPresetDuration": { "message": "Duration in minutes: {presetMinutes}" },
+	"confirmBlockSets": { "message": "Block sets" },
+	"confirmNumberedSet": { "message": "Block set $1" },
+	"confirmLockdownEffect": { "message": "What will be blocked" },
+	"confirmEndTime": { "message": "Ends at {endTime}." },
+	"confirmNoSetsSelected": { "message": "No block sets selected." },
+	"confirmLockdownRetained": { "message": "$1 — already blocked until $2" },
+	"confirmLockdownCancel": { "message": "To cancel a lockdown, open Options and go to the block set." },
+	"confirmActivate": { "message": "Activate" },
+	"confirmCancel": { "message": "Cancel" },
+	"confirmContinue": { "message": "Continue" },
+	"confirmClose": { "message": "Close" },
+	"confirmRetrieveError": { "message": "Unable to read the saved options." },
+	"confirmInvalidDuration": { "message": "Enter a valid duration greater than zero." },
+	"confirmSelectSets": { "message": "Select at least one block set." },
+	"confirmOverrideEffect": { "message": "Which blocks will be suspended" },
+	"confirmNoOverrideSets": { "message": "No block sets allow an override." },
+	"confirmNoAvailableSets": { "message": "No block sets can be overridden right now." },
+	"confirmOverrideExceptions": { "message": "Lockdown exceptions" },
+	"confirmOverrideLocked": { "message": "$1 — stays blocked until $2 (Lockdown)" },
+	"confirmRemainingNone": { "message": "After this, you’ll have no overrides left $1." },
+	"confirmRemainingOne": { "message": "After this, you’ll have 1 override left $1." },
+	"confirmRemainingMany": { "message": "After this, you’ll have $1 overrides left $2." },
+	"confirmLimitHeading": { "message": "Override limit reached" },
+	"confirmLimitReachedOne": { "message": "You’ve reached the limit of 1 override $1." },
+	"confirmLimitReachedMany": { "message": "You’ve reached the limit of $1 overrides $2." },
+	"confirmPeriodHour": { "message": "this hour" },
+	"confirmPeriodDay": { "message": "today" },
+	"confirmPeriodWeek": { "message": "this week" },
+	"confirmPeriodOther": { "message": "in this period" },
+	"confirmPasswordPrompt": { "message": "Enter the password to continue" },
+	"confirmCodePrompt": { "message": "Enter the access code shown below" },
+	"confirmCodeImage": { "message": "Access code" },
+	"confirmCodeIncorrect": { "message": "Incorrect access code. Try again." },
+	"confirmOverrideActivated": { "message": "Override activated" },
+	"confirmOverrideActivatedUntil": { "message": "The override ends at $1." }
 
 }

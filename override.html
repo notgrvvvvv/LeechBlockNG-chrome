@@ -1,79 +1,81 @@
 <!DOCTYPE html>
 
-<html lang="en">
-
+<html class="lb-ui" lang="en">
 	<head>
 		<meta charset="utf-8">
-		<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-		<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-		<title>LeechBlock Override</title>
-		<link href="/jquery-ui/jquery-ui.min.css" rel="stylesheet">
-		<link href="/options.css" rel="stylesheet">
-		<link href="/icons/leechblock32.ico" rel="icon" type="image/x-icon">
-		<link href="/icons/leechblock32.ico" rel="shortcut icon" type="image/x-icon">
-		<link id="themeLink" rel="stylesheet">
+		<meta name="viewport" content="width=device-width, initial-scale=1">
+		<title data-i18n="popupOverride">Override</title>
+		<link rel="icon" href="/icons/leechblock32.ico">
+		<link rel="stylesheet" href="/lb-ui.css">
+		<link rel="stylesheet" href="/confirm.css">
 	</head>
 
 	<body>
-
-		<div id="form-container">
-
-			<form id="form" style="display: none;" action="javascript: void(0);">
-
-				<fieldset class="ui-widget ui-widget-content">
-					<legend>LeechBlock Override</legend>
-					<p>
-						Allow blocking to be suspended for <input id="mins" type="text" size="2"> minute(s)
-					</p>
-				</fieldset>
-
-				<p style="text-align: center;">
-					<button id="activate" type="submit">Activate Override</button>
-					<button id="cancel" type="button">Cancel</button>
-				</p>
-
+		<main class="lb-card confirm-card" aria-labelledby="heading">
+			<h1 id="heading" data-i18n="popupOverride">Override</h1>
+			<p id="retrieveError" class="confirm-error" role="alert"></p>
+			<form id="accessForm" hidden>
+				<div id="passwordField" class="confirm-field" hidden>
+					<label for="promptPasswordInput" data-i18n="confirmPasswordPrompt">Enter the password to continue</label>
+					<input id="promptPasswordInput" class="lb-field" type="password" aria-describedby="accessError">
+				</div>
+				<div id="codeField" class="confirm-field" hidden>
+					<label for="promptAccessCodeInput" data-i18n="confirmCodePrompt">Enter the access code shown below</label>
+					<code id="promptAccessCodeText" class="confirm-code" hidden></code>
+					<div id="promptAccessCodeImage" class="confirm-code" hidden>
+						<canvas id="promptAccessCodeCanvas" role="img" aria-label="Access code" data-i18n-aria-label="confirmCodeImage"></canvas>
+					</div>
+					<input id="promptAccessCodeInput" class="lb-field" type="text" spellcheck="false" autocomplete="off" aria-describedby="accessError">
+				</div>
+				<p id="accessError" class="confirm-error" role="alert"></p>
+				<div class="confirm-actions">
+					<button id="continue" class="lb-button lb-button--primary" type="submit" data-i18n="confirmContinue">Continue</button>
+					<button class="confirm-command" type="button" data-close data-i18n="confirmCancel">Cancel</button>
+				</div>
 			</form>
 
-		</div>
+			<form id="form" hidden>
+				<div id="durationField" class="confirm-field">
+					<label for="mins" data-i18n="confirmDurationMinutes">Duration in minutes</label>
+					<input id="mins" class="lb-field confirm-minutes" type="text" inputmode="numeric" aria-describedby="durationError">
+					<p id="durationError" class="confirm-error" role="alert"></p>
+				</div>
+				<p id="presetLine" data-i18n="confirmPresetDuration" hidden>Duration in minutes: <strong id="presetMinutes"></strong></p>
 
-		<div id="alerts" style="display: none;">
-			<div id="alertRetrieveError" title="LeechBlock Override">
-				<p><strong>Error:</strong> Unable to retrieve options from browser storage.</p>
-			</div>
-			<div id="alertLimitReached" title="LeechBlock Override">
-				<p>You have reached your limit of <strong><span id="alertLimitNum"></span></strong> override(s) <span id="alertLimitReachedPeriod"></span>.</p>
-			</div>
-			<div id="alertNoDuration" title="LeechBlock Override">
-				<p>Please enter a non-zero duration for the override.</p>
-			</div>
-			<div id="alertOverrideActivated" title="LeechBlock Override">
-				<p>Override activated. Blocking will be suspended until <strong><span id="alertOverrideEndTime"></span></strong>.</p>
-				<p id="alertOverrideNoSets"><strong>Note:</strong> Override will have no effect because you have not selected<br>"Allow temporary override for these sites" for any block sets.</p>
-				<p id="alertOverrideSets" style="display: none;">Override will be applied to sites in: <span id="alertOverrideSetList"></span></p>
-				<p id="alertOverrideLimit" style="display: none;">You are allowed <strong><span id="alertLimitLeft"></span></strong> more override(s) <span id="alertLimitPeriod"></span>.</p>
-			</div>
-		</div>
+				<section class="confirm-summary" aria-labelledby="summaryHeading">
+					<h2 id="summaryHeading" data-i18n="confirmOverrideEffect">Which blocks will be suspended</h2>
+					<div aria-live="polite">
+						<p id="endLine" data-i18n="confirmEndTime" hidden>Ends at <strong id="endTime"></strong>.</p>
+						<p id="noOverrideSets" data-i18n="confirmNoOverrideSets" hidden>No block sets allow an override.</p>
+						<p id="noAvailableSets" data-i18n="confirmNoAvailableSets" hidden>No block sets can be overridden right now.</p>
+						<ul id="affectedSets" hidden></ul>
+						<div id="exceptions" hidden>
+							<h3 data-i18n="confirmOverrideExceptions">Lockdown exceptions</h3>
+							<ul id="lockedSets"></ul>
+						</div>
+						<p id="limitRemaining" class="confirm-note" hidden></p>
+					</div>
+				</section>
 
-		<div id="prompts" style="display: none;">
-			<div id="promptPassword" title="LeechBlock Override">
-				<p>Enter the password to activate override:</p>
-				<p><input id="promptPasswordInput" type="text" size="60"></p>
-			</div>
-			<div id="promptAccessCode" title="LeechBlock Override">
-				<p>Enter the following code to activate override:</p>
-				<p id="promptAccessCodeText"></p>
-				<p id="promptAccessCodeImage">
-					<canvas id="promptAccessCodeCanvas"></canvas>
-				</p>
-				<p><input id="promptAccessCodeInput" type="text" size="64"></p>
-			</div>
-		</div>
+				<div class="confirm-actions">
+					<button id="activate" class="lb-button lb-button--primary" type="submit" data-i18n="confirmActivate">Activate</button>
+					<button class="confirm-command" type="button" data-close data-i18n="confirmCancel">Cancel</button>
+				</div>
+			</form>
+			<button id="closeOnError" class="confirm-command" type="button" data-close data-i18n="confirmClose" hidden>Close</button>
+		</main>
 
-		<script src="/jquery-ui/external/jquery/jquery.js"></script>
-		<script src="/jquery-ui/jquery-ui.min.js"></script>
-	    <script src="/common.js"></script>
-	    <script src="/override.js"></script>
+		<dialog id="result" class="lb-dialog confirm-dialog" aria-labelledby="resultHeading" aria-describedby="resultMessage">
+			<h2 id="resultHeading"></h2>
+			<p id="resultMessage"></p>
+			<form method="dialog" class="confirm-actions">
+				<button class="confirm-command" type="submit" autofocus data-i18n="confirmClose">Close</button>
+			</form>
+		</dialog>
 
+		<script src="/i18n.js"></script>
+		<script src="/common.js"></script>
+		<script src="/theme.js"></script>
+		<script src="/override.js"></script>
 	</body>
-
 </html>

@@ -144,7 +144,7 @@ function initForm(numSets) {
 	$("#simpOptsGen").click(function (e) { showSimplifiedOptions(true); });
 	$("#fullOptsGen").click(function (e) { showSimplifiedOptions(false); });
 	$("#accessPasswordShow").change(accessPasswordShow);
-	$("#theme").change(function (e) { setTheme($("#theme").val()); });
+	$("#theme").change(function (e) { applyTheme($("#theme").val()); });
 	$("#clockOffset").click(showClockOffsetTime);
 	$("#clockOffset").keyup(showClockOffsetTime);
 	$("#clockOffsetTime").click(showClockOffsetTime);
@@ -524,7 +524,7 @@ function retrieveOptions() {
 		// Initialize form
 		initForm(options["numSets"]);
 
-		setTheme(options["theme"]);
+		options["theme"] = applyTheme(options["theme"]);
 
 		showSimplifiedOptions(options["simplified"]);
 
@@ -641,6 +641,8 @@ function retrieveOptions() {
 				// Set component value
 				if (name == "sites") {
 					getElement(`${id}${set}`).value = val.replace(/\s+/g, "\n");
+				} else if (name == "blockURL") {
+					getElement(`${id}${set}`).value = normalizeLegacyBlockURL(val);
 				} else if (name == "conjMode") {
 					getElement(`${id}${set}`).selectedIndex = val ? 1 : 0;
 				} else if (type == "boolean") {
@@ -899,6 +901,8 @@ function applyImportOptions(options) {
 				// Set component value
 				if (name == "sites") {
 					getElement(`${id}${set}`).value = val.replace(/\s+/g, "\n");
+				} else if (name == "blockURL") {
+					getElement(`${id}${set}`).value = normalizeLegacyBlockURL(unescape(val));
 				} else if (name == "conjMode") {
 					getElement(`${id}${set}`).selectedIndex = val ? 1 : 0;
 				} else if (type == "boolean") {
@@ -941,7 +945,9 @@ function applyImportOptions(options) {
 			if (type == "boolean") {
 				getElement(id).checked = options[name];
 			} else if (type == "string") {
-				getElement(id).value = unescape(options[name]);
+				getElement(id).value = (name == "theme")
+						? normalizeTheme(unescape(options[name]))
+						: unescape(options[name]);
 			}
 		}
 	}
@@ -981,6 +987,57 @@ function exportOptions() {
 	downloadBlobFile(blob, filename);
 
 	$("#alertExportSuccess").dialog("open");
+}
+
+// Normalize imported options and return whether an unavailable theme was normalized
+//
+function normalizeImportedOptions(options) {
+	let rawTheme = options["theme"];
+	let themeNormalized = (rawTheme !== undefined) && (normalizeTheme(rawTheme) !== rawTheme);
+	cleanOptions(options);
+	options["theme"] = normalizeTheme(options["theme"]);
+	return themeNormalized;
+}
+
+// Localize the import theme notice paragraph and set its lang attribute
+//
+function localizeImportThemeNotice(notice) {
+	if (!notice) return;
+	let getMsg = (typeof browser !== "undefined" && browser.i18n && typeof browser.i18n.getMessage === "function")
+			? browser.i18n.getMessage.bind(browser.i18n)
+			: null;
+	let msg = getMsg ? (getMsg("importThemeNormalized") || "") : "";
+	if (msg) {
+		notice.textContent = msg;
+		let lang = getMsg("htmlLang") || "";
+		if (!lang) {
+			let uiLocale = getMsg("@@ui_locale") || "";
+			if (uiLocale) {
+				lang = /^it(?:$|[-_])/i.test(uiLocale) ? "it" : "en";
+			}
+		}
+		if (lang) {
+			notice.lang = lang;
+		} else if (typeof notice.removeAttribute === "function") {
+			notice.removeAttribute("lang");
+		} else {
+			notice.lang = "";
+		}
+	} else {
+		notice.lang = "en";
+	}
+}
+
+// Show import success dialog with optional notice when imported theme was normalized
+//
+function showImportSuccessDialog(themeNormalized) {
+	let notice = getElement("alertImportThemeNormalized");
+	if (notice) {
+		localizeImportThemeNotice(notice);
+		notice.style.display = themeNormalized ? "" : "none";
+	}
+	$("#tabs").tabs("option", "active", gNumSets);
+	$("#alertImportSuccess").dialog("open");
 }
 
 // Import options from text file
@@ -1038,11 +1095,9 @@ function importOptions() {
 			options["orp"] = getElement("overridePassword").value;
 		}
 
-		cleanOptions(options);
+		let themeNormalized = normalizeImportedOptions(options);
 		applyImportOptions(options);
-
-		$("#tabs").tabs("option", "active", gNumSets);
-		$("#alertImportSuccess").dialog("open");
+		showImportSuccessDialog(themeNormalized);
 	}
 }
 
@@ -1091,12 +1146,11 @@ function importOptionsSync(event) {
 	browser.storage.sync.get().then(onGot, onError);
 
 	function onGot(options) {
-		cleanOptions(options);
+		let themeNormalized = normalizeImportedOptions(options);
 		applyImportOptions(options);
 
 		if (event) {
-			$("#tabs").tabs("option", "active", gNumSets);
-			$("#alertImportSuccess").dialog("open");
+			showImportSuccessDialog(themeNormalized);
 		}
 	}
 
@@ -1379,6 +1433,8 @@ $("div[id^='alert']").dialog({
 // Initialize access control prompts
 initAccessControlPrompt("promptPassword");
 initAccessControlPrompt("promptAccessCode");
+
+localizeImportThemeNotice(getElement("alertImportThemeNormalized"));
 
 window.addEventListener("DOMContentLoaded", retrieveOptions);
 

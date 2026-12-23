@@ -1,0 +1,47 @@
+.fixture {
+	max-width: 62rem;
+	margin: 0 auto;
+	padding: 0 16px 32px;
+}
+
+.fixture > .lb-card,
+.fixture-flat,
+#alerts,
+#labels,
+.fixture-row {
+	margin-block-start: 24px;
+}
+
+.fixture-grid,
+.fixture-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 16px;
+}
+
+.fixture-flat {
+	padding: 24px;
+	background-color: var(--surface);
+}
+
+.fixture-mark {
+	display: inline-block;
+	width: 16px;
+	height: 16px;
+	background-color: var(--info-graphic);
+}
+
+.fixture-section-content {
+	padding-block: 8px;
+}
+
+#spotlight:not(:empty) {
+	display: flex;
+	justify-content: center;
+	padding-block: 8px 48px;
+}
+
+.fixture:has(#spotlight > [data-spec="open-dialog"]) [data-context="page"] > dialog {
+	margin-block-start: 8px;
+}

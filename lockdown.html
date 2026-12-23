@@ -1,31 +1,26 @@
 <!DOCTYPE html>
 
-<html lang="en">
-
+<html class="lb-ui" lang="en">
 	<head>
 		<meta charset="utf-8">
-		<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-		<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-		<title>LeechBlock Lockdown</title>
-		<link href="/jquery-ui/jquery-ui.min.css" rel="stylesheet">
-		<link href="/options.css" rel="stylesheet">
-		<link href="/icons/leechblock32.ico" rel="icon" type="image/x-icon">
-		<link href="/icons/leechblock32.ico" rel="shortcut icon" type="image/x-icon">
-		<link id="themeLink" rel="stylesheet">
+		<meta name="viewport" content="width=device-width, initial-scale=1">
+		<title data-i18n="popupLockdown">Lockdown</title>
+		<link rel="icon" href="/icons/leechblock32.ico">
+		<link rel="stylesheet" href="/lb-ui.css">
+		<link rel="stylesheet" href="/confirm.css">
 	</head>
 
 	<body>
-
-		<div id="form-container">
-
-			<form id="form" style="display: none;" action="javascript: void(0);">
-
-				<fieldset class="ui-widget ui-widget-content">
-					<legend>LeechBlock Lockdown</legend>
-					<p>
-						<label>Enter the duration of the lockdown:</label><br>
-						<div>
-							<input id="hours" type="text" size="6" list="hours-list">
+		<main class="lb-card confirm-card" aria-labelledby="heading">
+			<h1 id="heading" data-i18n="popupLockdown">Lockdown</h1>
+			<p id="retrieveError" class="confirm-error" role="alert"></p>
+			<form id="form" hidden>
+				<fieldset aria-describedby="durationError">
+					<legend data-i18n="confirmDuration">Duration</legend>
+					<div class="confirm-duration">
+						<div class="confirm-field">
+							<label for="hours" data-i18n="confirmHours">Hours</label>
+							<input id="hours" class="lb-field" type="text" inputmode="numeric" list="hours-list" aria-describedby="durationError">
 							<datalist id="hours-list">
 								<option value="1">
 								<option value="2">
@@ -37,9 +32,10 @@
 								<option value="18">
 								<option value="24">
 							</datalist>
-							<label for="hours">hour(s)</label>
-							&nbsp;&nbsp;&nbsp;&nbsp;
-							<input id="mins" type="text" size="6" list="mins-list">
+						</div>
+						<div class="confirm-field">
+							<label for="mins" data-i18n="confirmMinutes">Minutes</label>
+							<input id="mins" class="lb-field" type="text" inputmode="numeric" list="mins-list" aria-describedby="durationError">
 							<datalist id="mins-list">
 								<option value="5">
 								<option value="10">
@@ -53,47 +49,38 @@
 								<option value="50">
 								<option value="55">
 							</datalist>
-							<label for="mins">minute(s)</label>
 						</div>
-					</p>
-					<hr>
-					<p>
-						<label>Select the sites to block during the lockdown:</label><br>
-						<div id="blockSets">
-							<p>
-								<input id="blockSet1" type="checkbox">
-								<label id="blockSetLabel1" for="blockSet1">Sites specified in Block Set 1</label>
-							</p>
-						</div>
-					</p>
+					</div>
+					<p id="durationError" class="confirm-error" role="alert"></p>
 				</fieldset>
 
-				<p style="text-align: center;">
-					<button id="activate" type="submit">Activate Lockdown</button>
-					<button id="cancel" type="button">Cancel</button>
-				</p>
+				<fieldset aria-describedby="setsError">
+					<legend data-i18n="confirmBlockSets">Block sets</legend>
+					<div id="blockSets" class="confirm-sets"></div>
+					<p id="setsError" class="confirm-error" role="alert"></p>
+				</fieldset>
 
+				<section class="confirm-summary" aria-labelledby="summaryHeading">
+					<h2 id="summaryHeading" data-i18n="confirmLockdownEffect">What will be blocked</h2>
+					<div aria-live="polite">
+						<p id="endLine" data-i18n="confirmEndTime" hidden>Ends at <strong id="endTime"></strong>.</p>
+						<p id="noneSelected" data-i18n="confirmNoSetsSelected">No block sets selected.</p>
+						<ul id="selectedSets" hidden></ul>
+					</div>
+					<p class="confirm-note" data-i18n="confirmLockdownCancel">To cancel a lockdown, open Options and go to the block set.</p>
+				</section>
+
+				<div class="confirm-actions">
+					<button id="activate" class="lb-button lb-button--primary" type="submit" data-i18n="confirmActivate">Activate</button>
+					<button class="confirm-command" type="button" data-close data-i18n="confirmCancel">Cancel</button>
+				</div>
 			</form>
+			<button id="closeOnError" class="confirm-command" type="button" data-close data-i18n="confirmClose" hidden>Close</button>
+		</main>
 
-		</div>
-
-		<div id="alerts" style="display: none;">
-			<div id="alertRetrieveError" title="LeechBlock Lockdown">
-				<p><strong>Error:</strong> Unable to retrieve options from browser storage.</p>
-			</div>
-			<div id="alertNoDuration" title="LeechBlock Lockdown">
-				<p>Please enter a non-zero duration for the lockdown.</p>
-			</div>
-			<div id="alertNoSets" title="LeechBlock Lockdown">
-				<p>Please select the sites to lockdown.</p>
-			</div>
-		</div>
-
-		<script src="/jquery-ui/external/jquery/jquery.js"></script>
-		<script src="/jquery-ui/jquery-ui.min.js"></script>
+		<script src="/i18n.js"></script>
 		<script src="/common.js"></script>
+		<script src="/theme.js"></script>
 		<script src="/lockdown.js"></script>
-
 	</body>
-
 </html>

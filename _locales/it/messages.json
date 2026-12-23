@@ -11,24 +11,162 @@
 	},
 
 	"localePath": {
-		"message": "/it/",
+		"message": "/",
 		"description": "Percorso dei file localizzati."
+	},
+
+	"htmlLang": {
+		"message": "it",
+		"description": "Codice lingua per l'attributo HTML lang."
 	},
 
 	"optionsMenuItem": { "message": "Opzioni" },
 
-	"lockdownMenuItem": { "message": "Lockdown" },
+	"lockdownMenuItem": { "message": "Blocco immediato" },
 
-	"overrideMenuItem": { "message": "Permetti" },
+	"overrideMenuItem": { "message": "Sblocco temporaneo" },
 
 	"statisticsMenuItem": { "message": "Statistiche" },
 
 	"addSiteMenuItem": { "message": "Aggiungi sito" },
 
-	"addSiteToBlockSetMenuItem": { "message": "Aggiungi sito a Lista blocco" },
+	"addSiteToBlockSetMenuItem": { "message": "Aggiungi sito al gruppo di blocco" },
 
 	"addPageMenuItem": { "message": "Aggiungi pagina" },
 
-	"addPageToBlockSetMenuItem": { "message": "Aggiungi pagina a Lista blocco" }
+	"addPageToBlockSetMenuItem": { "message": "Aggiungi pagina al gruppo di blocco" },
+
+	"commandOptions": { "message": "Apri la pagina delle opzioni" },
+
+	"commandStatistics": { "message": "Apri la pagina delle statistiche" },
+
+	"commandLockdown": { "message": "Attiva il Blocco immediato" },
+
+	"commandOverride": { "message": "Attiva lo Sblocco temporaneo" },
+
+	"commandCancelOverride": { "message": "Termina lo Sblocco temporaneo" },
+
+	"commandAddSites": { "message": "Aggiungi siti a un gruppo di blocco" },
+
+	"commandResetRollover": { "message": "Azzera il Riporto del tempo" },
+
+	"commandDiscardTime": { "message": "Scarta il tempo rimanente" },
+
+	"actionTitle": { "message": "Blocco siti" },
+
+	"actionTitleTimer": { "message": "Blocco siti — blocco tra $1" },
+
+	"warningNamedSetOne": { "message": "I siti del gruppo di blocco «$1» saranno bloccati tra 1 secondo." },
+
+	"warningNamedSetMany": { "message": "I siti del gruppo di blocco «$1» saranno bloccati tra $2 secondi." },
+
+	"warningUnnamedSetOne": { "message": "I siti del gruppo di blocco $1 saranno bloccati tra 1 secondo." },
+
+	"warningUnnamedSetMany": { "message": "I siti del gruppo di blocco $1 saranno bloccati tra $2 secondi." },
+
+	"popupOptions": { "message": "Opzioni" },
+
+	"popupLockdown": { "message": "Blocco immediato" },
+
+	"popupOverride": { "message": "Sblocco temporaneo" },
+
+	"popupStatistics": { "message": "Statistiche" },
+
+	"popupAddSites": { "message": "Aggiungi siti" },
+
+	"popupCancelOverride": { "message": "Termina lo Sblocco temporaneo" },
+
+	"popupResetRollover": { "message": "Azzera il Riporto del tempo" },
+
+	"popupDiscardTime": { "message": "Scarta il tempo rimanente" },
+
+	"popupOnlineSupport": { "message": "Supporto online" },
+
+	"popupMainGroup": { "message": "Azioni principali" },
+
+	"popupMoreGroup": { "message": "Altre azioni" },
+
+	"popupActiveTabGroup": { "message": "Scheda attiva" },
+
+	"popupActiveTabNote": { "message": "Usano il gruppo che blocca prima la scheda, anche senza limite o su alcuni siti consentiti." },
+
+	"blockedPageTitle": { "message": "Sito bloccato" },
+
+	"blockedWarning": { "message": "Sito bloccato" },
+
+	"delayedWarning": { "message": "Attesa prima di accedere" },
+
+	"passwordWarning": { "message": "Password richiesta" },
+
+	"blockedSetDefault": { "message": "Gruppo" },
+
+	"blockedGroupLabel": { "message": "Gruppo di blocco" },
+
+	"blockedKeywordMatched": { "message": "Parola chiave trovata: {lbKeywordMatch}" },
+
+	"blockedUnblockLabel": { "message": "Sblocco previsto" },
+
+	"blockedNoUnblockTime": { "message": "Al momento non è disponibile un orario di sblocco." },
+
+	"delayedGroupUnblockLabel": { "message": "Sblocco del gruppo" },
+
+	"delayedCountdownText": { "message": "Accesso tra {lbDelaySeconds} s" },
+
+	"delayedInterrupted": { "message": "Il conto alla rovescia si è interrotto perché hai lasciato questa pagina. Riavvialo e rimani qui fino al termine." },
+
+	"delayedRestart": { "message": "Riavvia il conto alla rovescia" },
+
+	"delayedCloseTab": { "message": "Chiudi questa scheda" },
+
+	"passwordPrompt": { "message": "Inserisci la password per accedere al sito" },
+
+	"passwordSubmit": { "message": "Sblocca" },
+
+	"passwordIncorrect": { "message": "Password errata. Riprova." },
+
+	"blockedCustomMsgIntro": { "message": "Il tuo messaggio" },
+
+	"importThemeNormalized": { "message": "Il tema importato non è più disponibile: verrà usato Automatico quando salvi le opzioni." },
+
+	"confirmDuration": { "message": "Durata" },
+	"confirmHours": { "message": "Ore" },
+	"confirmMinutes": { "message": "Minuti" },
+	"confirmDurationMinutes": { "message": "Durata in minuti" },
+	"confirmPresetDuration": { "message": "Durata in minuti: {presetMinutes}" },
+	"confirmBlockSets": { "message": "Gruppi di blocco" },
+	"confirmNumberedSet": { "message": "Gruppo di blocco $1" },
+	"confirmLockdownEffect": { "message": "Gruppi che verranno bloccati" },
+	"confirmEndTime": { "message": "Termina alle {endTime}." },
+	"confirmNoSetsSelected": { "message": "Nessun gruppo di blocco selezionato." },
+	"confirmLockdownRetained": { "message": "$1 — già bloccato fino alle $2" },
+	"confirmLockdownCancel": { "message": "Per annullare il Blocco immediato, apri le Opzioni e vai al gruppo di blocco." },
+	"confirmActivate": { "message": "Attiva" },
+	"confirmCancel": { "message": "Annulla" },
+	"confirmContinue": { "message": "Continua" },
+	"confirmClose": { "message": "Chiudi" },
+	"confirmRetrieveError": { "message": "Impossibile leggere le opzioni salvate." },
+	"confirmInvalidDuration": { "message": "Inserisci una durata valida maggiore di zero." },
+	"confirmSelectSets": { "message": "Seleziona almeno un gruppo di blocco." },
+	"confirmOverrideEffect": { "message": "Blocchi che verranno sospesi" },
+	"confirmNoOverrideSets": { "message": "Nessun gruppo di blocco consente lo Sblocco temporaneo." },
+	"confirmNoAvailableSets": { "message": "Al momento non è possibile sospendere il blocco di alcun gruppo." },
+	"confirmOverrideExceptions": { "message": "Eccezioni dovute al Blocco immediato" },
+	"confirmOverrideLocked": { "message": "$1 — resta bloccato fino alle $2 (Blocco immediato)" },
+	"confirmRemainingNone": { "message": "Dopo questo non avrai altri Sblocchi temporanei $1." },
+	"confirmRemainingOne": { "message": "Dopo questo ti resterà 1 Sblocco temporaneo $1." },
+	"confirmRemainingMany": { "message": "Dopo questo ti resteranno $1 Sblocchi temporanei $2." },
+	"confirmLimitHeading": { "message": "Limite di Sblocchi temporanei raggiunto" },
+	"confirmLimitReachedOne": { "message": "Hai raggiunto il limite di 1 Sblocco temporaneo $1." },
+	"confirmLimitReachedMany": { "message": "Hai raggiunto il limite di $1 Sblocchi temporanei $2." },
+	"confirmPeriodHour": { "message": "in quest’ora" },
+	"confirmPeriodDay": { "message": "oggi" },
+	"confirmPeriodWeek": { "message": "questa settimana" },
+	"confirmPeriodOther": { "message": "in questo periodo" },
+	"confirmPasswordPrompt": { "message": "Inserisci la password per continuare" },
+	"confirmCodePrompt": { "message": "Inserisci il codice di accesso qui sotto" },
+	"confirmCodeImage": { "message": "Codice di accesso" },
+	"confirmCodeIncorrect": { "message": "Codice di accesso errato. Riprova." },
+	"confirmOverrideActivated": { "message": "Sblocco temporaneo attivato" },
+	"confirmOverrideActivatedUntil": { "message": "Lo Sblocco temporaneo termina alle $1." }
 
 }

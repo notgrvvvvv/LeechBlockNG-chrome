@@ -1,34 +1,39 @@
 <!DOCTYPE html>
 
-<html lang="en">
+<html lang="en" class="lb-ui">
 
 	<head>
 		<meta charset="utf-8">
 		<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
 		<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-		<title>LeechBlock</title>
-		<link href="/jquery-ui/jquery-ui.min.css" rel="stylesheet">
+		<title data-i18n="actionTitle">Site blocking</title>
+		<link href="/lb-ui.css" rel="stylesheet">
 		<link href="/popup.css" rel="stylesheet">
 		<link href="/icons/leechblock32.ico" rel="icon" type="image/x-icon">
 		<link href="/icons/leechblock32.ico" rel="shortcut icon" type="image/x-icon">
-		<link id="themeLink" rel="stylesheet">
 	</head>
 
 	<body>
-		<p><img width="200" height="35" src="/images/leechblock_logo.svg" class="logo" alt="LeechBlock logo" title="LeechBlock"></p>
-		<div id="button-container" class="ui-widget">
-			<button id="options" type="button">Options</button>
-			<button id="lockdown" type="button">Lockdown</button>
-			<button id="override" type="button">Override</button>
-			<button id="stats" type="button">Statistics</button>
-			<br><br>
-			<button id="addSites" type="button">Add Sites</button>
-			<button id="cancelOverride" type="button">Cancel Override</button>
-			<button id="resetRollover" type="button">Reset Rollover Time</button>
-			<button id="discardTime" type="button">Discard Remaining Time</button>
-			<br><br>
-			<button id="onlineSupport" type="button">Online Support</button>
-		</div>
+		<main class="popup">
+			<div class="lb-card popup-group" role="group" aria-label="Main actions" data-i18n-aria-label="popupMainGroup">
+				<button id="options" type="button" class="lb-button lb-button--primary" data-i18n="popupOptions">Options</button>
+				<button id="lockdown" type="button" class="lb-button" data-i18n="popupLockdown">Lockdown</button>
+				<button id="override" type="button" class="lb-button" data-i18n="popupOverride">Override</button>
+				<button id="stats" type="button" class="lb-button" data-i18n="popupStatistics">Statistics</button>
+			</div>
+			<div class="lb-card popup-group" role="group" aria-label="More actions" data-i18n-aria-label="popupMoreGroup">
+				<button id="addSites" type="button" class="lb-button" data-i18n="popupAddSites">Add sites</button>
+				<button id="cancelOverride" type="button" class="lb-button" data-i18n="popupCancelOverride">Cancel Override</button>
+			</div>
+			<div class="lb-card popup-group" role="group" aria-label="Active tab" data-i18n-aria-label="popupActiveTabGroup">
+				<p id="activeTabNote" class="popup-note" data-i18n="popupActiveTabNote">Both act on the set that will block this tab first, even with no limit or on some allowed sites.</p>
+				<button id="resetRollover" type="button" class="lb-button" aria-describedby="activeTabNote" data-i18n="popupResetRollover">Reset rollover time</button>
+				<button id="discardTime" type="button" class="lb-button" aria-describedby="activeTabNote" data-i18n="popupDiscardTime">Discard remaining time</button>
+			</div>
+			<button id="onlineSupport" type="button" class="popup-support" data-i18n="popupOnlineSupport">Online support</button>
+		</main>
+		<script src="/i18n.js"></script>
+		<script src="/theme.js"></script>
 		<script src="/popup.js"></script>
 	</body>
 

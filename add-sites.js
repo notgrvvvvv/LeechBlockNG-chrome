@@ -49,7 +49,7 @@ function refreshPage() {
 		// Initialize form
 		initForm();
 
-		setTheme(options["theme"]);
+		applyTheme(options["theme"]);
 
 		// Update drop-down list of block sets
 		let blockSetHTML = "";

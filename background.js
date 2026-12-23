@@ -836,12 +836,12 @@ function checkWarning(id) {
 			gTabs[id].warned = true;
 
 			// Send message to tab
-			let text = `Sites in Block Set ${set}`;
+			// The catalog sentence names the set by its name, or by its number
 			let setName = gOptions[`setName${set}`];
-			if (setName) {
-				text += ` (${setName})`;
-			}
-			text += ` will be blocked in ${secsLeft} seconds.`;
+			let setLabel = setName || String(set);
+			let textKey = (setName ? "warningNamedSet" : "warningUnnamedSet")
+					+ (secsLeft == 1 ? "One" : "Many");
+			let text = browser.i18n.getMessage(textKey, [setLabel, String(secsLeft)]);
 			let message = {
 				type: "alert",
 				text: text
@@ -1073,9 +1073,9 @@ function updateTimer(id) {
 	// Set tooltip
 	if (!gIsAndroid) {
 		if (secsLeft == Infinity) {
-			browser.action.setTitle({ title: "LeechBlock", tabId: id });
+			browser.action.setTitle({ title: browser.i18n.getMessage("actionTitle"), tabId: id });
 		} else {
-			let title = "LeechBlock [" + formatTime(secsLeft) + "]"
+			let title = browser.i18n.getMessage("actionTitleTimer", [formatTime(secsLeft)]);
 			browser.action.setTitle({ title: title, tabId: id });
 		}
 	}

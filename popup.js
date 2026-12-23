@@ -4,7 +4,8 @@
 
 const browser = chrome;
 
-const SUPPORT_URL = "https://www.proginosko.com/leechblock/support/";
+// Fork repository until the definitive links (D12, T-070)
+const SUPPORT_URL = "https://github.com/notgrvvvvv/LeechBlockNG-chrome";
 
 // Initialize page
 //
@@ -20,11 +21,7 @@ function initializePage() {
 	}
 
 	function onGot(options) {
-		let theme = options["theme"];
-		let link = document.getElementById("themeLink");
-		if (link) {
-			link.href = "/themes/" + (theme ? `${theme}.css` : "default.css");
-		}
+		applyTheme(options["theme"]);
 	}
 }
 

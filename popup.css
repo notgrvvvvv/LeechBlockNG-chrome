@@ -1,50 +1,74 @@
-/* LeechBlock popup style */
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-@media (prefers-color-scheme: light) {
+/* Popup surface (T-013, UI-28): the body is the page background with grain
+ * and glow from lb-ui.css. Groups of actions sit on cards with a 12px margin,
+ * the card outline and only the short shadow. Chrome sizes the popup to the
+ * document, so the width is fixed here and the height follows the content. */
 
-	body {
-		background-color: #fff;
-	}
-
+html.lb-ui body {
+	width: 340px;
 }
 
-@media (prefers-color-scheme: dark) {
-
-	body {
-		background-color: #222;
-	}
-
+html.lb-ui .popup-group {
+	display: grid;
+	gap: 8px;
+	margin: 12px;
+	/* Popup density: a 12px inset instead of the 24px base space. */
+	padding: 12px;
+	/* Short shadow only. Dark uses the color of the dark long shadow. */
+	box-shadow: 0 2px 4px light-dark(rgba(20,24,29,.08), rgba(0,0,0,.6));
+	animation: popup-enter var(--dur-enter) var(--ease) backwards;
 }
 
-body {
-	color: #000;
-	font-size: 14px;
-	text-align: center;
-}
-
-#button-container {
-	display: inline-block;
-	width: 180px;
-}
-
-button {
-	display: inline;
+html.lb-ui .popup-group .lb-button {
 	width: 100%;
-	margin: 2px;
-	padding: 2px;
-	background: #eee;
-	border: 1px solid #888;
-	border-radius: 6px;
+	/* Popup density: 6px block and 16px inline padding keep every label on one line. */
+	padding-block: 6px;
+	padding-inline: 16px;
+	line-height: 1.5;
+	text-align: start;
 }
 
-button:hover:enabled {
-	background: #ddd;
+html.lb-ui .popup-note {
+	margin: 0;
+	color: var(--text-muted);
+	font-size: 14px;
+	line-height: 1.5;
 }
 
-button:active:enabled {
-	background: #ccc;
+/* Text-only command on the page background (UI-13 A). */
+html.lb-ui .popup-support {
+	display: block;
+	margin: 0 12px 12px;
+	padding: 4px 0;
+	border: 0;
+	border-radius: 4px;
+	background: none;
+	color: var(--accent-text);
+	font: inherit;
+	line-height: 1.5;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	cursor: pointer;
+	animation: popup-enter var(--dur-enter) var(--ease) backwards;
 }
 
-.logo {
-	width: 204px;
+/* Stagger after every animation shorthand, which resets the delay. At most
+ * three steps of --enter-stagger (T-010-TOKENS). */
+html.lb-ui .popup-group:nth-child(2) {
+	animation-delay: var(--enter-stagger);
+}
+
+html.lb-ui .popup-group:nth-child(3),
+html.lb-ui .popup-support {
+	animation-delay: calc(2 * var(--enter-stagger));
+}
+
+@keyframes popup-enter {
+	from {
+		opacity: 0;
+		transform: translateY(8px);
+	}
 }

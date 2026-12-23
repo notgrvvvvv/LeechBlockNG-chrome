@@ -1,0 +1,407 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+html.lb-ui {
+	--bg: #f4f3ef;
+	--surface: #ffffff;
+	--surface-raised: #ffffff;
+	--field: #f4f5f2;
+	--field-disabled: #efede8;
+	--text: #14181d;
+	--text-muted: #4f5966;
+	--border: #677280;
+	--card-outline: #c5c9d0;
+	--accent: #d0f04f;
+	--on-accent: #0b0d10;
+	--accent-text: #3f6212;
+	--primary-border: #3f6212;
+	--focus: #3f6212;
+	--info-text: #273d9e;
+	--success-text: #265414;
+	--warning-text: #7c4a03;
+	--danger-text: #991b1b;
+	--info-bg: #eef2ff;
+	--success-bg: #eaf6e4;
+	--warning-bg: #fef5e4;
+	--danger-bg: #feecec;
+	--info-border: #4b66e4;
+	--success-border: #4b8535;
+	--warning-border: #a87a2b;
+	--danger-border: #c95151;
+	--info-graphic: #4b66e4;
+	--primary-hover: #c2e538;
+	--accent-soft: #ecf6c5;
+	--control-hover: #e9e8e2;
+	--divider: #d4d8df;
+	--scrim: rgba(0,0,0,.45);
+	--grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .08 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+	--glow: radial-gradient(120% 70% at 50% 0, rgba(208,240,79,.36), transparent 70%);
+	--elev-raised: 0 2px 4px rgba(20,24,29,.08), 0 14px 36px rgba(20,24,29,.14);
+	--elev-hover: var(--elev-raised);
+	--hover-lift: translateY(-1px);
+	--radius: 12px;
+	--space: 24px;
+	--font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+	--font-size: 16px;
+	--line-height: 1.6;
+	--dur-hover: 140ms;
+	--dur-dialog: 180ms;
+	--dur-section: 220ms;
+	--dur-enter: 320ms;
+	--enter-stagger: 60ms;
+	--ease: cubic-bezier(.2,.7,.2,1);
+	color-scheme: light dark;
+	background-color: var(--bg);
+}
+
+html.lb-ui[data-theme="light"] {
+	color-scheme: light;
+}
+
+html.lb-ui[data-theme="dark"] {
+	--bg: #0b0d10;
+	--surface: #14181d;
+	--surface-raised: #171c22;
+	--field: #0d1015;
+	--field-disabled: #171b22;
+	--text: #eef1f4;
+	--text-muted: #a3adb9;
+	--border: #768290;
+	--card-outline: #3d4757;
+	--accent: #d0f04f;
+	--on-accent: #0b0d10;
+	--accent-text: #d0f04f;
+	--primary-border: #d0f04f;
+	--focus: #d0f04f;
+	--info-text: #a5b8ff;
+	--success-text: #b8eb9d;
+	--warning-text: #f7c978;
+	--danger-text: #fca5a5;
+	--info-bg: #1f2841;
+	--success-bg: #243121;
+	--warning-bg: #32312c;
+	--danger-bg: #352227;
+	--info-border: #6e84eb;
+	--success-border: #5e8a3e;
+	--warning-border: #a87a2b;
+	--danger-border: #cf6060;
+	--info-graphic: #4b66e4;
+	--primary-hover: #dcf66e;
+	--accent-soft: rgba(208,240,79,.14);
+	--control-hover: #232a34;
+	--divider: #2c3440;
+	--scrim: rgba(0,0,0,.45);
+	--grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .08 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+	--glow: radial-gradient(120% 70% at 50% 0, rgba(208,240,79,.11), transparent 70%);
+	--elev-raised: inset 0 1px 0 rgba(255,255,255,.08), 0 16px 40px rgba(0,0,0,.6);
+	--elev-hover: 0 16px 40px rgba(0,0,0,.6);
+	--hover-lift: translateY(-1px);
+	--radius: 12px;
+	--space: 24px;
+	--font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+	--font-size: 16px;
+	--line-height: 1.6;
+	--dur-hover: 140ms;
+	--dur-dialog: 180ms;
+	--dur-section: 220ms;
+	--dur-enter: 320ms;
+	--enter-stagger: 60ms;
+	--ease: cubic-bezier(.2,.7,.2,1);
+	color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+	html.lb-ui:not([data-theme="light"]) {
+		--bg: #0b0d10;
+		--surface: #14181d;
+		--surface-raised: #171c22;
+		--field: #0d1015;
+		--field-disabled: #171b22;
+		--text: #eef1f4;
+		--text-muted: #a3adb9;
+		--border: #768290;
+		--card-outline: #3d4757;
+		--accent: #d0f04f;
+		--on-accent: #0b0d10;
+		--accent-text: #d0f04f;
+		--primary-border: #d0f04f;
+		--focus: #d0f04f;
+		--info-text: #a5b8ff;
+		--success-text: #b8eb9d;
+		--warning-text: #f7c978;
+		--danger-text: #fca5a5;
+		--info-bg: #1f2841;
+		--success-bg: #243121;
+		--warning-bg: #32312c;
+		--danger-bg: #352227;
+		--info-border: #6e84eb;
+		--success-border: #5e8a3e;
+		--warning-border: #a87a2b;
+		--danger-border: #cf6060;
+		--info-graphic: #4b66e4;
+		--primary-hover: #dcf66e;
+		--accent-soft: rgba(208,240,79,.14);
+		--control-hover: #232a34;
+		--divider: #2c3440;
+		--scrim: rgba(0,0,0,.45);
+		--grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .08 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+		--glow: radial-gradient(120% 70% at 50% 0, rgba(208,240,79,.11), transparent 70%);
+		--elev-raised: inset 0 1px 0 rgba(255,255,255,.08), 0 16px 40px rgba(0,0,0,.6);
+		--elev-hover: 0 16px 40px rgba(0,0,0,.6);
+		--hover-lift: translateY(-1px);
+		--radius: 12px;
+		--space: 24px;
+		--font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+		--font-size: 16px;
+		--line-height: 1.6;
+		--dur-hover: 140ms;
+		--dur-dialog: 180ms;
+		--dur-section: 220ms;
+		--dur-enter: 320ms;
+		--enter-stagger: 60ms;
+		--ease: cubic-bezier(.2,.7,.2,1);
+	}
+}
+
+html.lb-ui body {
+	display: flow-root;
+	margin: 0;
+	min-height: 100vh;
+	background-color: var(--bg);
+	background-image: var(--grain), var(--glow);
+	background-size: auto, 100% min(520px, 70vh);
+	background-repeat: repeat, no-repeat;
+	color: var(--text);
+	font-family: var(--font-family);
+	font-size: var(--font-size);
+	line-height: var(--line-height);
+}
+
+.lb-ui :focus-visible {
+	outline: 3px solid var(--focus);
+	outline-offset: 2px;
+}
+
+.lb-ui .lb-card,
+.lb-ui dialog.lb-dialog {
+	padding: var(--space);
+	border: 1px solid var(--card-outline);
+	border-radius: var(--radius);
+	background-color: var(--surface-raised);
+	box-shadow: var(--elev-raised);
+	color: var(--text);
+}
+
+.lb-ui dialog.lb-dialog {
+	opacity: 0;
+	transition: opacity var(--dur-dialog) var(--ease),
+		display var(--dur-dialog) allow-discrete, overlay var(--dur-dialog) allow-discrete;
+}
+
+.lb-ui dialog.lb-dialog[open] {
+	opacity: 1;
+}
+
+@starting-style {
+	.lb-ui dialog.lb-dialog[open] {
+		opacity: 0;
+	}
+}
+
+.lb-ui dialog.lb-dialog::backdrop {
+	background-color: var(--scrim);
+}
+
+.lb-ui .lb-button,
+.lb-ui .lb-tab,
+.lb-ui .lb-field,
+.lb-ui .lb-section > summary {
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	color: var(--text);
+	font: inherit;
+}
+
+.lb-ui .lb-button,
+.lb-ui .lb-tab {
+	/* 8px block padding is an implementation detail, not a token. */
+	padding-block: 8px;
+	padding-inline: var(--space);
+	background-color: var(--surface);
+	transition: box-shadow var(--dur-hover) var(--ease), transform var(--dur-hover) var(--ease);
+}
+
+.lb-ui .lb-link {
+	color: var(--accent-text);
+}
+
+.lb-ui .lb-button--primary {
+	background-color: var(--accent);
+	border-color: var(--primary-border);
+	color: var(--on-accent);
+}
+
+.lb-ui .lb-button--danger {
+	background-color: var(--danger-bg);
+	border-color: var(--danger-border);
+	color: var(--danger-text);
+}
+
+.lb-ui .lb-button:where(:hover) {
+	background-color: var(--control-hover);
+	border-color: light-dark(var(--text-muted), var(--border));
+	box-shadow: var(--elev-hover);
+	transform: var(--hover-lift);
+}
+
+.lb-ui .lb-button--primary:where(:hover) {
+	background-color: var(--primary-hover);
+	border-color: light-dark(var(--primary-border), var(--primary-hover));
+}
+
+.lb-ui .lb-button--danger:where(:hover) {
+	background-color: var(--danger-bg);
+	border-color: var(--danger-text);
+}
+
+.lb-ui .lb-field,
+.lb-ui .lb-section > summary {
+	/* 8px block / 12px inline padding is an implementation detail, not a token. */
+	padding: 8px 12px;
+}
+
+.lb-ui .lb-field {
+	background-color: var(--field);
+}
+
+.lb-ui .lb-field::placeholder {
+	color: var(--text-muted);
+	opacity: 1;
+}
+
+.lb-ui .lb-field.is-error,
+.lb-ui .lb-field[aria-invalid="true"] {
+	border-color: var(--danger-border);
+}
+
+/* Apply selection only on a flat or raised surface, clear of the inset highlight. */
+.lb-ui .lb-button.is-active,
+.lb-ui .lb-tab.is-active,
+.lb-ui .lb-tab[aria-selected="true"],
+.lb-ui .lb-button[aria-pressed="true"] {
+	background-color: var(--accent-soft);
+	border: 1px solid var(--primary-border);
+	color: var(--accent-text);
+}
+
+.lb-ui button:disabled,
+.lb-ui input:disabled,
+.lb-ui select:disabled,
+.lb-ui textarea:disabled {
+	opacity: 1;
+}
+
+.lb-ui .lb-button:disabled,
+.lb-ui .lb-field:disabled {
+	background-color: var(--field-disabled);
+	border-color: var(--divider);
+	box-shadow: none;
+	color: var(--text-muted);
+	transform: none;
+}
+
+.lb-ui .lb-section > summary {
+	background-color: var(--surface-raised);
+}
+
+.lb-ui .lb-section::details-content {
+	block-size: 0;
+	interpolate-size: allow-keywords;
+	opacity: 0;
+	overflow: clip;
+	transition: block-size var(--dur-section) var(--ease), opacity var(--dur-section) var(--ease),
+		content-visibility var(--dur-section) allow-discrete;
+}
+
+.lb-ui .lb-section[open]::details-content {
+	block-size: auto;
+	opacity: 1;
+	/* Clip while expanding; expose child focus rings and hover shadows once open. */
+	overflow: visible;
+	transition: block-size var(--dur-section) var(--ease), opacity var(--dur-section) var(--ease),
+		content-visibility var(--dur-section) allow-discrete,
+		overflow var(--dur-section) step-end allow-discrete;
+}
+
+/* Place alerts and status labels inside a card or dialog. Use a word for each status label. */
+.lb-ui .lb-alert,
+.lb-ui .lb-status {
+	border: 1px solid;
+	border-radius: var(--radius);
+}
+
+.lb-ui .lb-alert {
+	padding: var(--space);
+}
+
+.lb-ui .lb-status {
+	/* 4px block / 12px inline padding is an implementation detail, not a token. */
+	padding: 4px 12px;
+	display: inline-block;
+}
+
+.lb-ui .lb-alert--info,
+.lb-ui .lb-status--info {
+	background-color: var(--info-bg);
+	border-color: var(--info-border);
+	color: var(--info-text);
+}
+
+.lb-ui .lb-alert--success,
+.lb-ui .lb-status--success {
+	background-color: var(--success-bg);
+	border-color: var(--success-border);
+	color: var(--success-text);
+}
+
+.lb-ui .lb-alert--warning,
+.lb-ui .lb-status--warning {
+	background-color: var(--warning-bg);
+	border-color: var(--warning-border);
+	color: var(--warning-text);
+}
+
+.lb-ui .lb-alert--danger,
+.lb-ui .lb-status--danger {
+	background-color: var(--danger-bg);
+	border-color: var(--danger-border);
+	color: var(--danger-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.lb-ui,
+	.lb-ui::before,
+	.lb-ui::after,
+	.lb-ui::backdrop,
+	.lb-ui *,
+	.lb-ui *::before,
+	.lb-ui *::after,
+	.lb-ui *::backdrop {
+		transition-duration: 0s !important;
+		transition-delay: 0s !important;
+		animation-duration: 0s !important;
+		animation-delay: 0s !important;
+		animation-name: none !important;
+	}
+
+	/* Keep this separate so engines without ::details-content retain the rule above. */
+	.lb-ui::details-content,
+	.lb-ui *::details-content {
+		transition-duration: 0s !important;
+		transition-delay: 0s !important;
+		animation-duration: 0s !important;
+		animation-delay: 0s !important;
+		animation-name: none !important;
+	}
+}
