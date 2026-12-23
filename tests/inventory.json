@@ -585,7 +585,7 @@
       "id": "overrideCode",
       "control": "input:text",
       "section": "Temporary Override",
-      "affectsRuleSummary": false
+      "affectsRuleSummary": true
     },
     "orp": {
       "type": "string",
@@ -697,7 +697,7 @@
       "id": "ignoreJumpSecs",
       "control": "input:text",
       "section": "Miscellaneous",
-      "affectsRuleSummary": false
+      "affectsRuleSummary": true
     },
     "allFocused": {
       "type": "boolean",
@@ -729,7 +729,7 @@
       "id": "processActiveTabs",
       "control": "input:checkbox",
       "section": "Performance",
-      "affectsRuleSummary": false
+      "affectsRuleSummary": true
     },
     "prevPastePassword": {
       "type": "boolean",

@@ -109,6 +109,7 @@ export const excluded = {
 		"jquery-ui/jquery-ui.theme.min.css",
 		"jquery-ui/package.json",
 	],
+	"Rule descriptor module not loaded by any page yet": ["rule-descriptor.js"],
 };
 
 // Only these development folders are skipped. The walk ignores Git's ignore

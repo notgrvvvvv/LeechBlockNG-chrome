@@ -80,7 +80,7 @@ const GENERAL_SUMMARY_ROLES = Object.freeze({
 	orln: "affects-rule",
 	orlp: "affects-rule",
 	ora: "affects-rule",
-	orcode: "cosmetic",
+	orcode: "affects-rule",
 	orp: "affects-rule",
 	orc: "cosmetic",
 	orlps: "internal",
@@ -94,11 +94,11 @@ const GENERAL_SUMMARY_ROLES = Object.freeze({
 	clockTimeFormat: "cosmetic",
 	saveSecs: "cosmetic",
 	clockOffset: "affects-rule",
-	ignoreJumpSecs: "cosmetic",
+	ignoreJumpSecs: "affects-rule",
 	allFocused: "affects-rule",
 	useDocFocus: "affects-rule",
 	processTabsSecs: "cosmetic",
-	processActiveTabs: "cosmetic",
+	processActiveTabs: "affects-rule",
 	prevPastePassword: "cosmetic",
 	accessCodeImage: "cosmetic",
 	allowLBWebsite: "affects-rule",
@@ -229,6 +229,26 @@ function describeRule(setOptions, generalOptions = {}) {
 			|| (regexps.refer && !s.allowRefers));
 	let hasLine558Gate = Boolean(s.regexpBlock || s.sitesURL || regexps.block || regexps.refer);
 
+	// Validate user-supplied regular expressions against the engine flags.
+	// Runtime outcome is not predicted because it depends on the page, browser,
+	// and fetched lists; when any expression fails to compile,
+	// target.hasMatchableTarget (even when disabled) and
+	// schedule.lockdownPossible (when enabled) are null. An invalid expression
+	// can also stop createRegExps() for later sets, which is not described here.
+	let invalidRegexps = [];
+	let checkRegExp = (key, pattern, flags) => {
+		if (!pattern) return;
+		try {
+			new RegExp(pattern, flags);
+		} catch {
+			invalidRegexps.push(key);
+		}
+	};
+	checkRegExp("regexpBlock", s.regexpBlock, "i");
+	checkRegExp("regexpAllow", s.regexpAllow, "i");
+	checkRegExp("regexpKeyword", s.regexpKeyword, "iu");
+	let hasInvalidRegexp = (invalidRegexps.length > 0);
+
 	let mode;
 	if (s.sitesURL !== "" && (cleanedSites !== "" || s.regexpBlock !== "")) {
 		mode = "external-url-and-sites";
@@ -267,7 +287,9 @@ function describeRule(setOptions, generalOptions = {}) {
 			&& (s.conjMode ? (hasTimes && limitConfigured) : (hasTimes || limitConfigured));
 	let hasEffectiveTarget = hasMatchableTarget
 			|| ((s.prevExts || s.prevSettings) && hasLine558Gate);
-	let lockdownPossible = !disabled && hasEffectiveTarget;
+	let lockdownPossible = disabled ? false
+			: hasInvalidRegexp ? null
+			: hasEffectiveTarget;
 
 	let status;
 	let neverBlocks;
@@ -276,6 +298,10 @@ function describeRule(setOptions, generalOptions = {}) {
 		status = "disabled";
 		neverBlocks = true;
 		neverBlocksReasons = ["disabled"];
+	} else if (hasInvalidRegexp) {
+		status = "invalid-regexp";
+		neverBlocks = false;
+		neverBlocksReasons = [];
 	} else if (!hasEffectiveTarget) {
 		status = "never-blocks";
 		neverBlocks = true;
@@ -342,6 +368,9 @@ function describeRule(setOptions, generalOptions = {}) {
 
 	// Imprecise flags
 	let imprecise = [];
+	if (invalidRegexps.length > 0) {
+		imprecise.push({ code: "invalid-regexp", keys: invalidRegexps });
+	}
 	let overrideKeys = [];
 	if (s.regexpBlock !== "" && counts.sites > 0) overrideKeys.push("regexpBlock");
 	if (s.regexpAllow !== "" && counts.exceptions > 0) overrideKeys.push("regexpAllow");
@@ -406,11 +435,17 @@ function describeRule(setOptions, generalOptions = {}) {
 	if (s.allowOverride === true && s.allowOverLock === false) {
 		addSet("allowOverLock");
 	}
-	for (let key of ["matchSubdomains", "clockOffset", "allFocused", "useDocFocus", "allowLBWebsite"]) {
+	for (let key of ["matchSubdomains", "clockOffset", "ignoreJumpSecs", "allFocused",
+			"useDocFocus", "processActiveTabs", "allowLBWebsite"]) {
 		if (g[key] !== GENERAL_OPTIONS[key].def) {
 			activeAdvanced.push({ key: key, scope: "general", value: g[key] });
 		}
 	}
+
+	let overrideAccessConfigured = (g.ora == 1 && Boolean(g.password))
+			|| (g.ora == 9 && Boolean(g.orp))
+			|| (g.ora == 8 && Boolean(g.orcode))
+			|| (g.ora >= 2 && g.ora <= 4);
 
 	return {
 		setName: s.setName,
@@ -422,7 +457,7 @@ function describeRule(setOptions, generalOptions = {}) {
 			mode: mode,
 			cleanedSites: cleanedSites,
 			counts: counts,
-			hasMatchableTarget: hasMatchableTarget,
+			hasMatchableTarget: hasInvalidRegexp ? null : hasMatchableTarget,
 			matchSubdomains: g.matchSubdomains,
 			sitesURL: s.sitesURL,
 			regexpBlock: s.regexpBlock,
@@ -469,7 +504,8 @@ function describeRule(setOptions, generalOptions = {}) {
 			overrideDurationMins: g.orm,
 			overrideLimitNum: g.orln,
 			overrideLimitPeriod: g.orlp,
-			overrideAccess: g.ora
+			overrideAccess: g.ora,
+			overrideAccessConfigured: overrideAccessConfigured
 		},
 		protections: {
 			prevOpts: s.prevOpts,
@@ -487,8 +523,8 @@ function describeRule(setOptions, generalOptions = {}) {
 		},
 		classifiedKeys: {
 			perSet: PER_SET_SUMMARY_ROLES,
-			general: ["orm", "orln", "orlp", "ora", "matchSubdomains", "clockOffset",
-					"allFocused", "useDocFocus", "password", "orp", "allowLBWebsite"]
+			general: Object.keys(GENERAL_SUMMARY_ROLES)
+					.filter((k) => GENERAL_SUMMARY_ROLES[k] === "affects-rule")
 		}
 	};
 }

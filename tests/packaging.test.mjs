@@ -430,3 +430,13 @@ test("rejects allowlisted files unreachable from any extension entry point", t =
 	write("stats.js", 'const page = "stats.html";');
 	rejects(/Unreferenced allowlisted files: stats\.html, stats\.js/);
 });
+
+test("excludes rule-descriptor.js without shipping it", t => {
+	const { root, write, run } = fixture(t);
+	write("rule-descriptor.js", "// descriptor module\n");
+	const result = run("--out", "dist/with-descriptor");
+	assert.equal(result.status, 0, result.stdout + result.stderr);
+	const report = JSON.parse(fs.readFileSync(join(root, "dist", "with-descriptor", "files.json"), "utf8"));
+	assert.equal(report.files.some(file => file.path === "rule-descriptor.js"), false);
+	assert.equal(fs.existsSync(join(root, "dist", "with-descriptor", "extension", "rule-descriptor.js")), false);
+});

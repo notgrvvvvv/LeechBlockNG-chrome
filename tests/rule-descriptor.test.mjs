@@ -6,6 +6,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { loadDescriptor, plain } from "./load-descriptor.mjs";
 
@@ -43,9 +44,9 @@ test("GENERAL_SUMMARY_ROLES covers all 45 keys and agrees with inventory.json", 
 	assert.ok(Object.isFrozen(roles));
 	assert.deepEqual(Object.keys(roles).sort(), Object.keys(D.GENERAL_OPTIONS).sort());
 	const by = (r) => Object.keys(roles).filter((k) => roles[k] === r);
-	assert.equal(by("affects-rule").length, 11);
+	assert.equal(by("affects-rule").length, 14);
 	assert.equal(by("internal").length, 6);
-	assert.equal(by("cosmetic").length, 28);
+	assert.equal(by("cosmetic").length, 25);
 	for (const key of Object.keys(roles)) {
 		assert.equal(
 			inventory.generalOptions[key].affectsRuleSummary,
@@ -284,11 +285,34 @@ test("exit, protections and cosmetic sections", () => {
 	assert.deepEqual(r.exit, {
 		allowOverride: true, allowOverLock: false, overrideDurationMins: "5",
 		overrideLimitNum: "2", overrideLimitPeriod: "3600", overrideAccess: "1",
+		overrideAccessConfigured: false,
 	});
 	assert.equal(r.protections.prevOpts, true);
 	assert.equal(r.protections.prevOverride, true);
 	assert.equal(r.protections.prevGenOpts, false);
 	assert.deepEqual(r.cosmetic, { sortSites: true, showKeyword: true, showTimer: false });
+});
+
+test("exit.overrideAccessConfigured matches override.js confirmAccess() and leaks no secrets", () => {
+	const check = (general) => {
+		const r = rule({ allowOverride: true }, general);
+		const json = JSON.stringify(r);
+		for (const secret of ["SECRET-PW", "SECRET-ORP", "SECRET-CODE"]) {
+			assert.ok(!json.includes(secret), `leaked ${secret}`);
+		}
+		return r.exit.overrideAccessConfigured;
+	};
+	assert.equal(check({ ora: "0", password: "SECRET-PW", orp: "SECRET-ORP", orcode: "SECRET-CODE" }), false);
+	assert.equal(check({ ora: "1", password: "" }), false);
+	assert.equal(check({ ora: "1", password: "SECRET-PW" }), true);
+	assert.equal(check({ ora: "2" }), true);
+	assert.equal(check({ ora: "3" }), true);
+	assert.equal(check({ ora: "4" }), true);
+	assert.equal(check({ ora: "5" }), false);
+	assert.equal(check({ ora: "8", orcode: "" }), false);
+	assert.equal(check({ ora: "8", orcode: "SECRET-CODE" }), true);
+	assert.equal(check({ ora: "9", orp: "" }), false);
+	assert.equal(check({ ora: "9", orp: "SECRET-ORP" }), true);
 });
 
 // ---------- imprecise ----------
@@ -329,7 +353,7 @@ test("activeAdvanced lists only non-default advanced settings", () => {
 
 	const r = rule(
 		{ limitOffset: "5", rollover: true, ignoreHash: false, countFocus: false, showTimer: false, sortSites: false },
-		{ matchSubdomains: true, allowLBWebsite: false, password: "pw", orp: "pw2" }
+		{ matchSubdomains: true, allowLBWebsite: false, password: "pw", orp: "pw2", orcode: "code3" }
 	);
 	const keys = r.activeAdvanced.map((a) => `${a.scope}:${a.key}`);
 	assert.deepEqual(keys, [
@@ -338,9 +362,77 @@ test("activeAdvanced lists only non-default advanced settings", () => {
 	]);
 	assert.equal(r.activeAdvanced[0].value, "5");
 	assert.ok(!JSON.stringify(r).includes("pw"));
+	assert.ok(!JSON.stringify(r).includes("code3"));
 	for (const a of r.activeAdvanced) {
-		assert.ok(!["sortSites", "showKeyword", "showTimer", "password", "orp"].includes(a.key));
+		assert.ok(!["sortSites", "showKeyword", "showTimer", "password", "orp", "orcode"].includes(a.key));
 	}
+});
+
+test("every activeAdvanced key is reported when non-default", () => {
+	const setNonDefaults = {
+		limitOffset: "2",
+		rollover: true,
+		incogMode: "1",
+		activeTabMode: "2",
+		activeBlock: true,
+		minBlock: "10",
+		countFocus: false,
+		countAllowed: true,
+		countAudio: true,
+		titleOnly: true,
+		reloadSecs: "30",
+		addHistory: true,
+		prevOverride: true,
+		allowRefers: true,
+		allowKeywords: true,
+		waitSecs: "5",
+		regexpAllow: "ok\\.example",
+		regexpKeyword: "news",
+		ignoreHash: false,
+	};
+	const generalNonDefaults = {
+		matchSubdomains: true,
+		clockOffset: "30",
+		ignoreJumpSecs: "120",
+		allFocused: true,
+		useDocFocus: false,
+		processActiveTabs: true,
+		allowLBWebsite: false,
+	};
+	const r = rule(
+		{
+			blockURL: "delayed.html?$S&$U",
+			allowOverride: true,
+			allowOverLock: false,
+			delayAutoLoad: false,
+			delayCancel: false,
+			delayFirst: false,
+			delayFirstMode: "1",
+			delayAllowMins: "3",
+			...setNonDefaults,
+		},
+		generalNonDefaults
+	);
+	const expected = [
+		...Object.entries({
+			...setNonDefaults,
+			delayAutoLoad: false,
+			delayCancel: false,
+			delayFirst: false,
+			delayFirstMode: "1",
+			delayAllowMins: "3",
+			allowOverLock: false,
+		}).map(([key, value]) => ({ key, scope: "set", value })),
+		...Object.entries(generalNonDefaults).map(([key, value]) => ({ key, scope: "general", value })),
+	];
+	for (const entry of expected) {
+		assert.deepEqual(
+			r.activeAdvanced.find((a) => a.scope === entry.scope && a.key === entry.key),
+			entry,
+			`missing or mismatched activeAdvanced entry for ${entry.scope}:${entry.key}`
+		);
+	}
+	assert.equal(r.activeAdvanced.length, expected.length);
 });
 
 test("activeAdvanced delay keys depend on action kind; allowOverLock on allowOverride", () => {
@@ -354,6 +446,215 @@ test("activeAdvanced delay keys depend on action kind; allowOverLock on allowOve
 	assert.deepEqual(keys(rule({ allowOverLock: false })), []);
 	assert.deepEqual(keys(rule({ allowOverride: true, allowOverLock: false })), ["allowOverLock"]);
 	assert.deepEqual(keys(rule({ allowOverride: true })), []);
+});
+
+// ---------- invalid regexps ----------
+
+function assertInvalidRegexpState(r, expectedKeys, label) {
+	assert.equal(r.status, "invalid-regexp", `${label}: status`);
+	assert.equal(r.neverBlocks, false, `${label}: neverBlocks`);
+	assert.deepEqual(r.neverBlocksReasons, [], `${label}: neverBlocksReasons`);
+	assert.equal(r.target.hasMatchableTarget, null, `${label}: hasMatchableTarget`);
+	assert.equal(r.schedule.lockdownPossible, null, `${label}: lockdownPossible`);
+	const flags = r.imprecise.filter((i) => i.code === "invalid-regexp");
+	assert.deepEqual(flags, [{ code: "invalid-regexp", keys: expectedKeys }], `${label}: imprecise`);
+}
+
+test("invalid regexpBlock, regexpAllow and regexpKeyword handling", () => {
+	// Each invalid field alone (takes precedence over active-schedule)
+	for (const key of ["regexpBlock", "regexpAllow", "regexpKeyword"]) {
+		const r = rule({ sites: "a.com", times: "0900-1700", [key]: "[" });
+		assertInvalidRegexpState(r, [key], `single ${key}`);
+		assert.equal(r.schedule.canTriggerOrdinarily, true, `${key}: schedule alone stays true`);
+		assert.deepEqual(r.schedule.incompleteReasons, [], `${key}: incompleteReasons`);
+	}
+
+	// All combinations of two and three invalid fields keep canonical key order
+	const combos = [
+		{ name: "block+allow", set: { regexpBlock: "[", regexpAllow: "(" }, keys: ["regexpBlock", "regexpAllow"] },
+		{ name: "block+keyword", set: { regexpBlock: "[", regexpKeyword: "(" }, keys: ["regexpBlock", "regexpKeyword"] },
+		{ name: "allow+keyword", set: { regexpAllow: "[", regexpKeyword: "(" }, keys: ["regexpAllow", "regexpKeyword"] },
+		{ name: "block+allow+keyword", set: { regexpBlock: "[", regexpAllow: "(", regexpKeyword: "\\a" }, keys: ["regexpBlock", "regexpAllow", "regexpKeyword"] },
+	];
+	for (const c of combos) {
+		const r = rule({ sites: "a.com", times: "0900-1700", ...c.set });
+		assertInvalidRegexpState(r, c.keys, c.name);
+	}
+
+	// Precedence over lockdown-only and schedule fields keep describing the schedule alone
+	let r = rule({ sites: "a.com", regexpBlock: "[" });
+	assertInvalidRegexpState(r, ["regexpBlock"], "lockdown-only precedence");
+	assert.equal(r.schedule.canTriggerOrdinarily, false);
+	assert.deepEqual(r.schedule.incompleteReasons, ["no-times-or-limit"]);
+
+	// Set with no target (takes precedence over never-blocks)
+	for (const key of ["regexpBlock", "regexpAllow", "regexpKeyword"]) {
+		r = rule({ times: "0900-1700", [key]: "[" });
+		assertInvalidRegexpState(r, [key], `no target with ${key}`);
+	}
+
+	// prevExts / prevSettings / allowKeywords on do not hide invalid-regexp
+	for (const extra of [{ prevExts: true }, { prevSettings: true }, { allowKeywords: true }, { prevExts: true, prevSettings: true, allowKeywords: true }]) {
+		for (const key of ["regexpBlock", "regexpAllow", "regexpKeyword"]) {
+			r = rule({ sites: "a.com", times: "0900-1700", [key]: "[", ...extra });
+			assertInvalidRegexpState(r, [key], `${key} with ${JSON.stringify(extra)}`);
+		}
+	}
+	r = rule({ sites: "+a.com", times: "0900-1700", regexpKeyword: "[", prevExts: true });
+	assertInvalidRegexpState(r, ["regexpKeyword"], "no matchable target with prevExts and invalid regexpKeyword");
+
+	// "\\a" is valid with flag "i" (regexpBlock, regexpAllow) and invalid with flags "iu" (regexpKeyword)
+	r = rule({ sites: "a.com", times: "0900-1700", regexpBlock: "\\a", regexpAllow: "\\a" });
+	assert.equal(r.status, "active-schedule");
+	assert.equal(r.neverBlocks, false);
+	assert.deepEqual(r.neverBlocksReasons, []);
+	assert.equal(r.schedule.lockdownPossible, true);
+	assert.ok(!r.imprecise.some((i) => i.code === "invalid-regexp"));
+
+	r = rule({ sites: "a.com", times: "0900-1700", regexpKeyword: "\\a" });
+	assertInvalidRegexpState(r, ["regexpKeyword"], "regexpKeyword \\a invalid under iu");
+
+	// Disabled set stays disabled even with invalid regexps and keeps the imprecise entry
+	r = rule({ sites: "a.com", times: "0900-1700", regexpBlock: "[", regexpAllow: "(", regexpKeyword: "\\a", disable: true });
+	assert.equal(r.status, "disabled");
+	assert.equal(r.neverBlocks, true);
+	assert.deepEqual(r.neverBlocksReasons, ["disabled"]);
+	assert.equal(r.target.hasMatchableTarget, null);
+	assert.equal(r.schedule.lockdownPossible, false);
+	assert.deepEqual(r.imprecise.filter((i) => i.code === "invalid-regexp"), [{
+		code: "invalid-regexp", keys: ["regexpBlock", "regexpAllow", "regexpKeyword"],
+	}]);
+});
+
+test("invalid regexp confirmed findings return invalid-regexp instead of predicting", () => {
+	// Finding 1: sites "a.com", regexpAllow "[", regexpKeyword "("
+	assertInvalidRegexpState(
+		rule({ sites: "a.com", times: "0900-1700", regexpAllow: "[", regexpKeyword: "(" }),
+		["regexpAllow", "regexpKeyword"],
+		"finding 1: invalid regexpAllow and regexpKeyword with sites"
+	);
+
+	// Finding 2: regexpBlock "^chrome://settings(?:/|$)", regexpKeyword "["
+	assertInvalidRegexpState(
+		rule({ regexpBlock: "^chrome://settings(?:/|$)", times: "0900-1700", regexpKeyword: "[" }),
+		["regexpKeyword"],
+		"finding 2: chrome settings regexpBlock with invalid regexpKeyword"
+	);
+
+	// Finding 3: sites "a.com", regexpKeyword "[", allowKeywords true
+	assertInvalidRegexpState(
+		rule({ sites: "a.com", times: "0900-1700", regexpKeyword: "[", allowKeywords: true }),
+		["regexpKeyword"],
+		"finding 3: invalid regexpKeyword with allowKeywords"
+	);
+
+	// Finding 4: only sitesURL, regexpAllow "[" (list not fetched yet)
+	assertInvalidRegexpState(
+		rule({ sitesURL: "https://example.com/list.txt", times: "0900-1700", regexpAllow: "[" }),
+		["regexpAllow"],
+		"finding 4: sitesURL only with invalid regexpAllow"
+	);
+});
+
+test("describeBlockSet preserves invalid regexpBlock, regexpAllow and regexpKeyword on numbered sets", () => {
+	for (const key of ["regexpBlock", "regexpAllow", "regexpKeyword"]) {
+		const full = {
+			numSets: "2",
+			sites1: "ok.com",
+			times1: "0900-1700",
+			sites2: "a.com",
+			times2: "0900-1700",
+			[`${key}2`]: "[",
+		};
+		const r2 = plain(D.describeBlockSet(full, 2));
+		assertInvalidRegexpState(r2, [key], `describeBlockSet set 2 ${key}2`);
+		assert.equal(r2.target[key], "[", `describeBlockSet set 2 preserves target.${key}`);
+
+		const r1 = plain(D.describeBlockSet(full, 1));
+		assert.equal(r1.status, "active-schedule", `describeBlockSet set 1 unaffected by ${key}2`);
+		assert.ok(!r1.imprecise.some((i) => i.code === "invalid-regexp"));
+	}
+});
+
+test("describeBlockSet sets target.hasMatchableTarget to null for invalid regexpBlock finding and disabled set", () => {
+	const r = plain(D.describeBlockSet({ numSets: "1", times1: "0900-1700", regexpBlock1: "[" }, 1));
+	assertInvalidRegexpState(r, ["regexpBlock"], "invalid regexpBlock finding");
+	assert.equal(r.target.mode, "regexp", "invalid regexpBlock finding: target.mode");
+
+	const disabled = plain(D.describeBlockSet({ numSets: "1", times1: "0900-1700", regexpBlock1: "[", disable1: true }, 1));
+	assert.equal(disabled.status, "disabled");
+	assert.equal(disabled.neverBlocks, true);
+	assert.deepEqual(disabled.neverBlocksReasons, ["disabled"]);
+	assert.equal(disabled.target.mode, "regexp");
+	assert.equal(disabled.target.hasMatchableTarget, null);
+	assert.equal(disabled.schedule.lockdownPossible, false);
+	assert.deepEqual(disabled.imprecise.filter((i) => i.code === "invalid-regexp"), [{
+		code: "invalid-regexp", keys: ["regexpBlock"],
+	}]);
+});
+
+test("invalid-regexp matches real createRegExps() in background.js", () => {
+	const bgSrc = fs.readFileSync(path.join(ROOT, "background.js"), "utf8");
+	const match = /function createRegExps\(\) \{[\s\S]*?\n\}/.exec(bgSrc);
+	assert.ok(match, "Could not locate createRegExps() in background.js");
+
+	const cases = [
+		{ name: "valid block and allow", set: { sites: "a.com", times: "0900-1700", regexpBlock: "a\\.com", regexpAllow: "ok\\.com" } },
+		{ name: "valid allow only", set: { times: "0900-1700", regexpAllow: "ok\\.com" } },
+		{ name: "valid empty set", set: { times: "0900-1700" } },
+		{ name: "valid identity escape in block (i flag)", set: { sites: "a.com", times: "0900-1700", regexpBlock: "\\a" } },
+		{ name: "valid identity escape in allow (i flag)", set: { sites: "a.com", times: "0900-1700", regexpAllow: "\\a" } },
+		{ name: "invalid block", set: { sites: "a.com", times: "0900-1700", regexpBlock: "[" } },
+		{ name: "invalid block with referrer", set: { sites: ">ref.com", times: "0900-1700", regexpBlock: "[" } },
+		{ name: "invalid allow with block", set: { sites: "a.com", times: "0900-1700", regexpAllow: "[" } },
+		{ name: "invalid allow with regexpBlock", set: { regexpBlock: "a\\.com", times: "0900-1700", regexpAllow: "[" } },
+		{ name: "invalid allow with referrer only", set: { sites: ">ref.com", times: "0900-1700", regexpAllow: "[" } },
+		{ name: "invalid allow with nothing", set: { times: "0900-1700", regexpAllow: "[" } },
+	];
+
+	for (const tc of cases) {
+		const { setOptions, generalOptions } = D.extractSetOptions(
+			Object.fromEntries(Object.entries(tc.set).map(([k, v]) => [`${k}1`, v])),
+			1
+		);
+		const regexps = D._context.getRegExpSites(
+			D._context.cleanSites(setOptions.sites, setOptions.sortSites),
+			generalOptions.matchSubdomains
+		);
+		const gOptions = {
+			regexpBlock1: setOptions.regexpBlock,
+			regexpAllow1: setOptions.regexpAllow,
+			regexpKeyword1: setOptions.regexpKeyword,
+			blockRE1: regexps.block,
+			allowRE1: regexps.allow,
+			referRE1: regexps.refer,
+			keywordRE1: regexps.keyword,
+		};
+		const ctx = { gNumSets: 1, gOptions, gRegExps: [] };
+		vm.createContext(ctx);
+		vm.runInContext(match[0], ctx);
+		let threw = false;
+		try {
+			ctx.createRegExps();
+		} catch {
+			threw = true;
+		}
+		const r = rule(tc.set);
+		const hasInvalidFlag = r.imprecise.some((i) => i.code === "invalid-regexp");
+		assert.equal(hasInvalidFlag, threw, `${tc.name}: invalid-regexp flag mismatch with createRegExps throw`);
+		if (threw) {
+			assert.equal(r.status, "invalid-regexp", `${tc.name}: status`);
+			assert.equal(r.neverBlocks, false, `${tc.name}: neverBlocks`);
+			assert.deepEqual(r.neverBlocksReasons, [], `${tc.name}: neverBlocksReasons`);
+			assert.equal(r.target.hasMatchableTarget, null, `${tc.name}: hasMatchableTarget`);
+			assert.equal(r.schedule.lockdownPossible, null, `${tc.name}: lockdownPossible`);
+		} else {
+			const engineHasBlockOrRefer = Boolean(ctx.gRegExps[1]?.block || ctx.gRegExps[1]?.refer);
+			assert.equal(r.neverBlocks, !engineHasBlockOrRefer, `${tc.name}: neverBlocks mismatch`);
+			assert.equal(r.target.hasMatchableTarget, engineHasBlockOrRefer, `${tc.name}: hasMatchableTarget mismatch`);
+			assert.equal(r.schedule.lockdownPossible, engineHasBlockOrRefer, `${tc.name}: lockdownPossible mismatch`);
+		}
+	}
 });
 
 // ---------- misc ----------
@@ -380,20 +681,38 @@ test("sortSites affects cleanedSites only", () => {
 	assert.equal(rule({ sites: "b.com a.com", sortSites: false }).target.cleanedSites, "b.com a.com");
 });
 
-test("classifiedKeys exposes roles and the 11 affects-rule general keys", () => {
+test("classifiedKeys exposes roles and the 14 affects-rule general keys", () => {
 	const r = D.describeRule({});
 	assert.equal(r.classifiedKeys.perSet, D.PER_SET_SUMMARY_ROLES);
-	assert.equal(r.classifiedKeys.general.length, 11);
-	assert.ok(r.classifiedKeys.general.every((k) => D.GENERAL_SUMMARY_ROLES[k] === "affects-rule"));
+	const expected = Object.keys(D.GENERAL_SUMMARY_ROLES)
+		.filter((k) => D.GENERAL_SUMMARY_ROLES[k] === "affects-rule")
+		.sort();
+	assert.equal(expected.length, 14);
+	assert.deepEqual(plain(r.classifiedKeys.general).sort(), expected);
 });
 
 test("describeBlockSet wraps extractSetOptions + describeRule", () => {
-	const full = { numSets: "2", sites2: "a.com", times2: "0900-1700", matchSubdomains: true };
+	const full = {
+		numSets: "2",
+		sites2: "a.com",
+		times2: "0900-1700",
+		matchSubdomains: true,
+		ora: "8",
+		orcode: "SECRET-CODE",
+		ignoreJumpSecs: "60",
+		processActiveTabs: true,
+	};
 	const direct = plain(D.describeBlockSet(full, 2));
 	const { setOptions, generalOptions } = D.extractSetOptions(full, 2);
 	assert.deepEqual(direct, plain(D.describeRule(setOptions, generalOptions)));
 	assert.equal(direct.status, "active-schedule");
 	assert.equal(direct.target.matchSubdomains, true);
+	assert.equal(direct.exit.overrideAccessConfigured, true);
+	assert.ok(!JSON.stringify(direct).includes("SECRET-CODE"));
+	assert.deepEqual(
+		direct.activeAdvanced.filter((a) => a.scope === "general").map((a) => a.key),
+		["matchSubdomains", "ignoreJumpSecs", "processActiveTabs"]
+	);
 	assert.equal(plain(D.describeBlockSet(full, 1)).status, "never-blocks");
 	assert.throws(() => D.describeBlockSet(full, 0), (e) => e.name === "RangeError");
 });
